@@ -38,8 +38,8 @@ test('RI 작업표가 아니면 null, 파일 이름에 날짜가 없으면 오�
 })
 
 test('표시용: 검수량은 "3/3 Box", WMS 위치는 칸마다', () => {
-  expect(riQty('전량[3]\n중 3Box')).toBe('3/3 Box')
-  expect(riQty('전량[26]\n중 1 BOX')).toBe('1/26 Box')
+  expect(riQty('전량[3]\n중 3Box')).toBe('전량 3 중 3 Box')
+  expect(riQty('전량[26]\n중 1 BOX')).toBe('전량 26 중 1 Box')
   expect(riQty('일부')).toBe('일부')
   expect(riWms('2-A(2)\n8-D(1)')).toEqual(['2-A ×2', '8-D ×1'])
   expect(riWms('M0101')).toEqual(['M0101'])

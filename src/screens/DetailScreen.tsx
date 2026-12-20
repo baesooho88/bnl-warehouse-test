@@ -9,6 +9,7 @@ import { splitPhones } from '../lib/phone'
 import { terminalLink } from '../lib/terminals'
 import { vehicleChips } from '../lib/outboundGroups'
 import { isUrgent, needsInspection } from '../lib/urgent'
+import { inspectLabel } from '../inspection/progress'
 import { useInspections } from '../inspection/useInspections'
 
 // bls: 같은 컨테이너에 실린 B/L들(혼재). 상태를 바꾸면 모두 함께 바뀐다.
@@ -135,13 +136,14 @@ function InboundBody({ x, bls, canEdit }: { x: Inbound; bls: string[]; canEdit: 
 }
 
 function OutboundBody({ x }: { x: Outbound }) {
-  const { done } = useInspections()
-  const riDone = x.bl ? done.get(x.bl) : undefined
+  const { progress } = useInspections()
+  const riDone = x.bl ? progress.get(x.bl)?.doneAt : undefined
+  const ri = inspectLabel(x, progress)
   return (
     <>
       <Hero no={x.seq ?? undefined} label={x.seq !== null ? '출고번호' : '출고'} title={x.item ?? '(품명 없음)'}
         tags={<>
-          {needsInspection(x) && !riDone && <span className="badge inspect">검사필요</span>}
+          {ri && <span className="badge inspect">{ri}</span>}
           {x.sameDay && <span className="badge urgent">당일착</span>}
           {x.dispatch?.vehicles && vehicleChips(x.dispatch.vehicles).map((c, i) => <span key={i} className="tag">{c.label}</span>)}
           {x.dispatch?.invar && <span className="tag">INVAR</span>}
@@ -155,7 +157,7 @@ function OutboundBody({ x }: { x: Outbound }) {
         ['B/L', x.bl && <span className="mono">{x.bl}</span>], ['호선', x.hull], ['PO', x.po],
         ['요청수량', x.qtyText], ['중량(kg)', num(x.weightKg)], ['용적(CBM)', num(x.cbm)], ['BOX NO', x.boxNo],
         ['센터', x.center], ['BNL 입하일자', d(x.bnlInDate)],
-        ['MEMO', <WithPhones text={x.memo} />], ['입고 검수 일자', needsInspection(x) && riDone ? <span className="badge ok">RI 검사 완료 {formatMD(todayIso(new Date(riDone)))}</span> : needsInspection(x) ? <span className="badge inspect">검사필요</span> : d(x.inspectedDate)], ['신청자', x.requester], ['Location', x.location],
+        ['MEMO', <WithPhones text={x.memo} />], ['입고 검수 일자', needsInspection(x) && riDone ? <span className="badge ok">RI 완료 {formatMD(todayIso(new Date(riDone)))}</span> : needsInspection(x) ? <span className="badge inspect">{ri}</span> : d(x.inspectedDate)], ['신청자', x.requester], ['Location', x.location],
       ]} />
     </>
   )

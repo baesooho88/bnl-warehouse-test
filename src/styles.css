@@ -358,7 +358,21 @@ button.og-section { width: 100%; border: 0; background: none; padding: 6px 0; te
 /* RI 검사 목록 */
 .ri-card { border-left-color: #c79a00; }
 .ri-card.ri-ok { border-left-color: #1b8a3a; opacity: .75; }
-.ri-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+.ri-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+/* RI 세 단계: 이름·박스 수·막대. 지금 할 단계만 진하게 */
+.ri-steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ri-steps li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 4px; font-size: 13px; color: var(--muted); }
+.ri-steps .now { color: var(--text); font-weight: 600; }
+.ri-step-n { font-family: var(--mono); white-space: nowrap; }
+.ri-step-bar { flex: 0 0 100%; height: 6px; background: var(--line); overflow: hidden; }
+.ri-step-bar i { display: block; height: 100%; background: var(--text); transform-origin: left; transition: transform .5s var(--ease); }
+.ri-count { display: flex; align-items: center; gap: 6px; min-height: 60px; border-bottom: 1px solid var(--line); }
+.ri-count-name { flex: 1; min-width: 0; font-weight: 600; }
+.ri-count .btn { min-width: 48px; min-height: 48px; padding: 0 8px; }
+.ri-count input { width: 56px; min-height: 48px; text-align: center; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-family: var(--mono); font-size: 18px; font-weight: 600; }
+.ri-norepack { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.ri-norepack input { width: 22px; height: 22px; }
+.ri-save { width: 100%; min-height: 48px; margin-top: 4px; }
 .ri-actions .btn { min-height: 40px; padding: 0 16px; }
 .badge.ok { background: #e3f5e8; color: #1b6b35; }
 @media (prefers-color-scheme: dark) { .badge.ok { background: #173322; color: #7fd99a; } }
@@ -603,6 +617,6 @@ button.og-section { width: 100%; border: 0; background: none; padding: 6px 0; te
 @keyframes m-draw { from { stroke-dashoffset: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .expand, .pill[data-dir], .tabbar button, .filters.has-pill button, .odo-col::before, .cntr-bar span, .btn.morph { transition: none; }
+  .expand, .ri-step-bar i, .pill[data-dir], .tabbar button, .filters.has-pill button, .odo-col::before, .cntr-bar span, .btn.morph { transition: none; }
   .m-face, .m-spin, .m-check path { animation: none; }
 }

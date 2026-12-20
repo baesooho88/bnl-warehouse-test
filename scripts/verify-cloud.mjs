@@ -94,9 +94,10 @@ try {
   check((await staff.from('container_status').select('status').eq('bl', cs.bl)).data?.[0]?.status === '반입됨', '직원은 상태를 읽을 수 있음(바뀌지 않음)')
 
   // RI 검사 완료: 직원도 표시·되돌리기 가능. 알림은 실제 폰으로 가므로 여기서 보내지 않는다.
-  check(!(await staff.from('inspections').upsert({ bl: 'VERIFY-BL-2099' }, { onConflict: 'bl' })).error, '직원 검사 완료 표시')
-  check((await admin.from('inspections').select('bl').eq('bl', 'VERIFY-BL-2099')).data?.length === 1, '관리자도 검사 완료가 보임')
-  check(!(await staff.from('inspections').delete().eq('bl', 'VERIFY-BL-2099')).error, '직원 검사 완료 되돌리기')
+  check(!(await staff.from('inspections').upsert({ bl: 'VERIFY-BL-2099', total: 3, opened: 3, inspected: 1, done_at: null }, { onConflict: 'bl' })).error, '직원 RI 진행 저장')
+  check(!!(await staff.from('inspections').update({ repacked: 2 }).eq('bl', 'VERIFY-BL-2099')).error, '검사보다 많은 재포장 수는 거부')
+  check((await admin.from('inspections').select('bl').eq('bl', 'VERIFY-BL-2099')).data?.length === 1, '관리자도 RI 진행이 보임')
+  check(!(await staff.from('inspections').delete().eq('bl', 'VERIFY-BL-2099')).error, '직원 RI 진행 되돌리기')
   check((await callFn('notify', { kind: 'inspection', date: TEST_DATE, bl: 'VERIFY-BL-2099' }, staffSession?.access_token)).status === 403, '직원은 알림을 보낼 수 없음 → 403')
 
   // RI 작업표: 관리자만 하루치 교체, 직원은 읽기만

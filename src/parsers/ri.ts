@@ -58,10 +58,10 @@ export function parseRiWorkbook(data: ArrayBuffer | Uint8Array, fileName: string
   return { date, items }
 }
 
-/** '전량[3]\n중 3Box' → '3/3 Box'. 모양이 다르면 원문(줄바꿈은 공백). */
+/** '전량[3]\n중 3Box' → '전량 3 중 3 Box'(진행 수 '0/3'과 헷갈리지 않게). 모양이 다르면 원문(줄바꿈은 공백). */
 export const riQty = (s: string | null) => {
   const m = s?.match(/\[(\d+)\][\s\S]*?(\d+)\s*box/i)
-  return m ? `${m[2]}/${m[1]} Box` : (s?.replace(/\s*\n\s*/g, ' ') ?? null)
+  return m ? `전량 ${m[1]} 중 ${m[2]} Box` : (s?.replace(/\s*\n\s*/g, ' ') ?? null)
 }
 
 /** '2-A(2)\n8-D(1)' → ['2-A ×2', '8-D ×1'] */

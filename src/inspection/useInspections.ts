@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../storage/cloud/supabase'
-import { fetchDone, onDoneChange } from './inspections'
+import { fetchProgress, onProgressChange } from './inspections'
+import type { ProgressMap } from './progress'
 
-/** 검사 완료한 B/L(→ 완료 시각). 서버에서 읽고 바뀌면 실시간으로 다시 읽는다. 오프라인·실패면 빈 표. */
+/** B/L별 RI 진행. 서버에서 읽고 바뀌면 실시간으로 다시 읽는다. 오프라인·실패면 마지막에 읽은 것(처음이면 빈 표). */
 export function useInspections() {
-  const [done, setDone] = useState<Map<string, string>>(new Map())
-  const load = useCallback(() => {
-    let alive = true
-    fetchDone(supabase).then((m) => alive && setDone(m)).catch(() => {})
-    return () => { alive = false }
-  }, [])
-  useEffect(load, [load])
-  useEffect(() => onDoneChange(supabase, () => void load()), [load])
-  return { done, reload: load }
+  const [progress, setProgress] = useState<ProgressMap>(new Map())
+  const reload = useCallback(() => fetchProgress(supabase).then(setProgress).catch(() => {}), [])
+  useEffect(() => { void reload() }, [reload])
+  useEffect(() => onProgressChange(supabase, () => void reload()), [reload])
+  return { progress, reload }
 }

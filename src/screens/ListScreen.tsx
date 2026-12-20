@@ -61,7 +61,7 @@ export function ListScreen(props: {
   }, [flash])
   const { statuses } = useContainerStatuses(inbound.map((x) => x.bl))
   const outbound = data?.outbound ?? []
-  const { done } = useInspections()
+  const { progress } = useInspections()
   const empty = data !== null && !inbound.length && !outbound.length
 
   return (
@@ -112,7 +112,7 @@ export function ListScreen(props: {
             )}
             {filter !== '입고' && outbound.length > 0 && (
               <div className="io-col">
-                <OutboundGroups key={props.date} items={outbound} onOpen={props.onOpenOut} inspected={done} />
+                <OutboundGroups key={props.date} items={outbound} onOpen={props.onOpenOut} progress={progress} />
               </div>
             )}
           </div>
