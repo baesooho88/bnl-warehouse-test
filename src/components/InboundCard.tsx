@@ -3,6 +3,7 @@ import { CONTAINER_STATUSES, statusKey, type ContainerStatus } from '../inbound/
 import { vehicleChips } from '../lib/outboundGroups'
 import { isUrgent } from '../lib/urgent'
 import { kg, tons } from './format'
+import { Expand } from './motion'
 
 const CNTR_CLASS = { 입고예정: 'plan', 입고됨: 'in', 반입됨: 'done' } as const
 
@@ -34,7 +35,11 @@ function CntrSummary({ sts }: { sts: ContainerStatus[] }) {
       </div>
       {sts.length > 1 && (
         <div className="cntr-bar" aria-hidden="true">
-          {counts.map(([st, n]) => <span key={st} className={`s-${CNTR_CLASS[st]}`} style={{ flexGrow: n }} />)}
+          {/* 0개 칸도 남겨 두어야 상태가 바뀔 때 막대가 차오른다 */}
+          {[...CONTAINER_STATUSES].reverse().map((st) => {
+            const n = sts.filter((x) => x === st).length
+            return <span key={st} className={`s-${CNTR_CLASS[st]}${n ? '' : ' zero'}`} style={{ flexGrow: n }} />
+          })}
         </div>
       )}
     </>
@@ -136,7 +141,7 @@ export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flas
           <CntrList list={list} flash={flash} />
         </div>
       </button>
-      {open && items.map((x) => (
+      <Expand open={open}>{items.map((x) => (
         <button key={x.id} className="og-row" onClick={() => onOpen(x, bls)}>
           <span className="og-line1">
             {isUrgent(x.note) && <span className="badge urgent">긴급</span>}
@@ -145,7 +150,7 @@ export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flas
           <span className="og-line2">{x.item ?? '(품명 없음)'} · {kg(x.weightKg)}</span>
           <span className="og-chev" aria-hidden>›</span>
         </button>
-      ))}
+      ))}</Expand>
     </section>
   )
 }

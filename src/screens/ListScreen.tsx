@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DateNav } from '../components/DateNav'
+import { Odometer, SlidePill } from '../components/motion'
 import { tons } from '../components/format'
 import { InboundCard, InboundGroupCard } from '../components/InboundCard'
 import { groupInbound } from '../lib/inboundGroups'
@@ -79,21 +80,22 @@ export function ListScreen(props: {
           <section className="summary sum-grid" aria-label="요약">
             <div className="sum-cell">
               <span className="sum-label">입고</span>
-              <b className="sum-num">{inbound.length}</b>
+              <b className="sum-num"><Odometer value={inbound.length} /></b>
               <span className="sum-sub">북항 {inbound.filter((x) => x.port === '북항').length} · 신항 {inbound.filter((x) => x.port === '신항').length}{inbound.some((x) => x.port === 'LCL') && ` · LCL ${inbound.filter((x) => x.port === 'LCL').length}`}</span>
             </div>
             <div className="sum-cell">
               <span className="sum-label">출고</span>
-              <b className="sum-num">{outbound.length}</b>
+              <b className="sum-num"><Odometer value={outbound.length} /></b>
               <span className="sum-sub signal">당일착 {outbound.filter((x) => x.sameDay).length}</span>
             </div>
             <div className="sum-cell">
               <span className="sum-label">컨테이너</span>
-              <b className="sum-num">{inbound.reduce((s, x) => s + x.containers.length, 0)}</b>
+              <b className="sum-num"><Odometer value={inbound.reduce((s, x) => s + x.containers.length, 0)} /></b>
               <span className="sum-sub">입고 {tons(inbound.reduce((s, x) => s + (x.weightKg ?? 0), 0))}</span>
             </div>
           </section>
-          <div className="filters" role="group" aria-label="구분">
+          <div className="filters has-pill" role="group" aria-label="구분">
+            <SlidePill />
             {(['전체', '입고', '출고'] as Filter[]).map((f) => (
               <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>
             ))}

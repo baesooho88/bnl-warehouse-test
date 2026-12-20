@@ -157,7 +157,6 @@ body:has(.detail) { overflow: hidden; }
 /* 올리기 */
 .file-btn { display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; margin: 12px 0; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.file-btn.disabled { opacity: .6; }
 .results { list-style: none; padding: 0; margin: 0 0 8px; }
 .results li { padding: 10px 12px; border-radius: 10px; margin-bottom: 6px; font-size: 14px; background: var(--surface); border: 1px solid var(--line); word-break: break-word; }
 .results li.error { border-color: var(--urgent); color: var(--urgent); }
@@ -408,7 +407,6 @@ button.og-section { width: 100%; border: 0; background: none; padding: 6px 0; te
   .tabbar-brand { display: block; font-weight: 800; font-size: 17px; padding: 4px 12px 20px; }
   .tabbar button { flex: 0 0 auto; text-align: left; padding: 0 14px; border-radius: 10px; font-size: 16px; }
   .tabbar button:hover { background: var(--bg); }
-  .tabbar button[aria-current='page'] { background: var(--in-soft); }
   .app { max-width: 1280px; margin: 0 0 0 var(--side-w); padding: 0 32px 40px; }
   .app[data-tab='검색'] .tab-page, .app[data-tab='올리기'] .tab-page, .app[data-tab='직원'] .tab-page { max-width: 760px; }
   .tab-page { min-height: 0; }
@@ -474,7 +472,7 @@ button.og-section { width: 100%; border: 0; background: none; padding: 6px 0; te
 .sum-sub.signal { color: var(--signal); font-weight: 600; }
 
 /* 하단 탭: 지금 탭은 위에 노란 줄 */
-.tabbar button[aria-current='page'] { color: var(--text); box-shadow: inset 0 3px 0 var(--signal); }
+.tabbar button[aria-current='page'] { color: var(--text); }
 
 /* 표시(배지): 노란 꽉 찬 것 = 지금 봐야 함(긴급·당일착), 옅은 노랑 = 검사필요 */
 .badge.urgent { background: var(--signal); color: #13213A; }
@@ -509,7 +507,7 @@ button.og-section { width: 100%; border: 0; background: none; padding: 6px 0; te
 .cntr-sum .s-done::before { background: var(--text); border-color: var(--text); }
 .cntr-sum .s-in::before { background: linear-gradient(90deg, var(--text) 50%, transparent 50%); border-color: var(--text); }
 .cntr-sum .s-plan::before { background: none; }
-.cntr-bar { display: flex; gap: 2px; height: 6px; margin-top: 6px; }
+.cntr-bar { display: flex; height: 6px; margin-top: 6px; }
 .cntr-bar .s-done { background: var(--text); }
 .cntr-bar .s-in { background: color-mix(in srgb, var(--text) 50%, var(--surface)); }
 .cntr-bar .s-plan { background: var(--line); }
@@ -551,6 +549,60 @@ button.og-section { width: 100%; border: 0; background: none; padding: 6px 0; te
   .tabbar-brand { color: #fff; }
   .tabbar button { color: var(--navy-muted); border-radius: 2px; }
   .tabbar button:hover { background: rgb(255 255 255 / .06); }
-  .tabbar button[aria-current='page'] { background: rgb(255 255 255 / .08); color: #fff; box-shadow: inset 3px 0 0 var(--signal); }
+  .tabbar button[aria-current='page'] { color: #fff; }
   .detail .hero, .detail .hero-grid { margin-left: -16px; margin-right: -16px; }
+}
+
+/* ═══ 움직임 ═══ 부품은 components/motion.tsx. 짧게, 맨 아래에서 '동작 줄이기'면 모두 끈다 */
+:root { --ease: cubic-bezier(.2, .8, .2, 1); }
+
+/* 접고 펼치기 */
+.expand { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .26s var(--ease), visibility 0s .26s; }
+.expand.open { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+.expand > div { min-height: 0; min-width: 0; overflow: hidden; }
+
+/* 고른 버튼을 따라가는 표시: 앞쪽 끝은 빠르게, 뒤쪽 끝은 천천히 */
+.pill { position: absolute; pointer-events: none; }
+.pill[data-dir='fwd'] { transition: right .18s var(--ease), bottom .18s var(--ease), left .36s var(--ease), top .36s var(--ease); }
+.pill[data-dir='back'] { transition: left .18s var(--ease), top .18s var(--ease), right .36s var(--ease), bottom .36s var(--ease); }
+.tabbar .pill { box-shadow: inset 0 3px 0 var(--signal); }
+.tabbar button { transition: color .2s; }
+@media (min-width: 1024px) { .tabbar .pill { border-radius: 2px; background: rgb(255 255 255 / .08); box-shadow: inset 3px 0 0 var(--signal); } }
+.filters.has-pill { position: relative; }
+.filters.has-pill .pill { border-radius: 2px; background: var(--navy); z-index: 1; }
+.filters.has-pill button { transition: color .2s; }
+.filters.has-pill button[aria-pressed='true'] { position: relative; z-index: 2; background: transparent; border-color: transparent; }
+@media (prefers-color-scheme: dark) { .filters.has-pill .pill { background: var(--text); } }
+
+/* 굴러가는 숫자 */
+.odo { display: inline-flex; height: 1.2em; overflow: hidden; vertical-align: top; }
+.odo-col::before {
+  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9'; display: block; white-space: pre; line-height: 1.2em;
+  transform: translateY(calc(var(--d) * -1.2em)); transition: transform .5s var(--ease) calc(var(--place) * 50ms);
+}
+
+/* 컨테이너 진행 막대가 차오르기 */
+.cntr-bar { margin-right: -2px; }
+.cntr-bar span { flex: 0 0 0; margin-right: 2px; transition: flex-grow .5s var(--ease), margin .5s var(--ease); }
+.cntr-bar .zero { margin-right: 0; }
+
+/* 저장 버튼: 글자 → 도는 원 → 초록 완료 */
+.btn.morph { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; transition: width .28s var(--ease), border-radius .28s var(--ease), background-color .2s, border-color .2s; }
+.btn.morph:disabled { opacity: 1; }
+.ri-actions .morph { width: 112px; padding: 0; }
+.ri-actions .morph[data-state='busy'] { width: 40px; border-radius: 20px; }
+.file-btn.morph { width: 100%; padding: 0; margin: 12px auto; }
+.file-btn.morph[data-state='busy'] { width: 48px; border-radius: 24px; }
+.btn.morph[data-state='ok'] { background: #187a33; border-color: #187a33; color: #fff; }
+.m-face { display: inline-flex; align-items: center; gap: 6px; animation: m-in .22s ease-out; }
+.m-spin { width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: m-spin .7s linear infinite; }
+.m-check { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; }
+.m-check path { stroke-dasharray: 1; animation: m-draw .35s .1s ease-out backwards; }
+@keyframes m-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes m-spin { to { transform: rotate(1turn); } }
+@keyframes m-draw { from { stroke-dashoffset: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .expand, .pill[data-dir], .tabbar button, .filters.has-pill button, .odo-col::before, .cntr-bar span, .btn.morph { transition: none; }
+  .m-face, .m-spin, .m-check path { animation: none; }
 }

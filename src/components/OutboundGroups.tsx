@@ -4,6 +4,7 @@ import { formatDay } from '../lib/dates'
 import { groupByDispatch, seqLabel, sortBySeq, vehicleChips } from '../lib/outboundGroups'
 import { needsInspection } from '../lib/urgent'
 import { kg, tons } from './format'
+import { Expand } from './motion'
 
 /**
  * 출고를 묶어 접어 둔다. 배차가 붙은 날은 도착일 → 차량(배차 줄)으로, 아니면 도착지별로.
@@ -28,7 +29,7 @@ export function OutboundGroups({ items, onOpen, inspected }: { items: Outbound[]
           <span className="og-arrow" aria-hidden>{isOpen ? '▼' : '▶'}</span>
           {head}
         </button>
-        {isOpen && list.map((x) => (
+        <Expand open={isOpen}>{list.map((x) => (
           <button key={x.id} className="og-row" onClick={() => onOpen(x)}>
             <span className="og-line1">
               {x.seq !== null && <span className="og-seq">{x.seq}</span>}
@@ -39,7 +40,7 @@ export function OutboundGroups({ items, onOpen, inspected }: { items: Outbound[]
             <span className="og-line2">{x.qtyText ?? '-'} · {kg(x.weightKg)}{showDest && x.destination ? ` · ${x.destination}` : ''}</span>
             <span className="og-chev" aria-hidden>›</span>
           </button>
-        ))}
+        ))}</Expand>
       </section>
     )
   }
@@ -55,7 +56,7 @@ export function OutboundGroups({ items, onOpen, inspected }: { items: Outbound[]
               {s.invar && <span className="badge invar">INVAR</span>}
               <span className="og-section-sum">{s.groups.reduce((n, g) => n + g.items.length, 0)}건</span>
             </button>
-            {!open.has(`h|${s.arrive}|${s.invar}`) && s.groups.map((g) => group(`d|${s.arrive}|${s.invar}|${g.key}`, (
+            <Expand open={!open.has(`h|${s.arrive}|${s.invar}`)}>{s.groups.map((g) => group(`d|${s.arrive}|${s.invar}|${g.key}`, (
               // 출고 담당자는 '몇 번에 무슨 차'를 본다: 순번 먼저, 그 옆에 차량, 아래에 도착지
               <span className="og-disp">
                 <span className="og-disp1">
@@ -72,7 +73,7 @@ export function OutboundGroups({ items, onOpen, inspected }: { items: Outbound[]
                   {[...new Set(g.items.map((x) => x.destination ?? '도착지 없음'))].join(' · ')} · {g.items.length}건 · {tons(g.weightKg)}
                 </span>
               </span>
-            ), g.items, new Set(g.items.map((x) => x.destination)).size > 1))}
+            ), g.items, new Set(g.items.map((x) => x.destination)).size > 1))}</Expand>
           </div>
         ))}
       </div>
