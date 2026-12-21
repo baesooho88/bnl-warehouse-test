@@ -42,6 +42,7 @@ describe('sheetBaseDate', () => {
   test('M.D 시트 이름만 날짜로 읽는다', () => {
     expect(sheetBaseDate('11.5', now)).toBe('2026-11-05')
     expect(sheetBaseDate('11.5 ', now)).toBe('2026-11-05')
+    expect(sheetBaseDate('1.4', new Date(2026, 11, 31))).toBe('2027-01-04')
     expect(sheetBaseDate('Sheet1', now)).toBeNull()
     expect(sheetBaseDate('요약', now)).toBeNull()
   })

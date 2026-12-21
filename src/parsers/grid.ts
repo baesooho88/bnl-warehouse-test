@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
 import type { CellValue, Kind } from '../domain/types'
-import { inferYear, normHeader } from './cells'
+import { nameDate, normHeader } from './cells'
 
 /** 워크시트를 grid[행][열] (grid[0][0] = A1) 배열로. 병합 범위는 좌상단 값으로 모두 채운다. */
 export function sheetToGrid(ws: XLSX.WorkSheet): CellValue[][] {
@@ -57,5 +57,5 @@ export function sheetBaseDate(sheetName: string, now: Date): string | null {
   const month = +m[1]
   const day = +m[2]
   if (month < 1 || month > 12 || day < 1 || day > 31) return null
-  return `${inferYear(month, now)}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  return nameDate(month, day, now)
 }

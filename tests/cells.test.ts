@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { inferYear, normHeader, parseQty, toIsoDate, toNumber, toText } from '../src/parsers/cells'
+import { inferYear, nameDate, normHeader, parseQty, toIsoDate, toNumber, toText } from '../src/parsers/cells'
 
 const now = new Date(2026, 10, 5)
 
@@ -37,6 +37,14 @@ describe('inferYear', () => {
     expect(inferYear(12, new Date(2027, 0, 3))).toBe(2026)
     expect(inferYear(11, now)).toBe(2026)
   })
+})
+
+test('이름의 날짜: 연말에 본 1월은 내년, 연초에 본 12월은 작년', () => {
+  expect(nameDate(1, 4, new Date(2026, 11, 31))).toBe('2027-01-04')
+  expect(nameDate(1, 4, new Date(2026, 11, 21))).toBe('2027-01-04')
+  expect(nameDate(12, 31, new Date(2027, 0, 4))).toBe('2026-12-31')
+  expect(nameDate(12, 22, new Date(2026, 11, 21))).toBe('2026-12-22')
+  expect(nameDate(1, 4, new Date(2026, 7, 1))).toBe('2026-01-04')
 })
 
 describe('toIsoDate', () => {

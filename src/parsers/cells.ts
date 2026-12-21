@@ -27,6 +27,13 @@ export function inferYear(month: number, now: Date): number {
   return month - (now.getMonth() + 1) > 6 ? now.getFullYear() - 1 : now.getFullYear()
 }
 
+/** 시트·파일 이름의 연도 없는 날짜. 연말에 미리 만든 '1.4'처럼 내년으로 봐서 31일 이내면 내년. */
+export function nameDate(month: number, day: number, now: Date): string {
+  const next = Date.UTC(now.getFullYear() + 1, month - 1, day)
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  return iso(next - today <= 31 * 86_400_000 ? now.getFullYear() + 1 : inferYear(month, now), month, day)
+}
+
 export function toIsoDate(v: CellValue, now: Date, notAfter?: string): string | null {
   if (typeof v === 'number') {
     const d = XLSX.SSF.parse_date_code(v) // 시간대와 무관한 순수 계산

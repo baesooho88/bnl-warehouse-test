@@ -27,6 +27,7 @@ test('재고 파일: 날짜는 파일 이름(연도 없으면 올해), 합계 �
     idx: 0, bl: 'TESTBL0001', item: 'TEST PUMP', box: '8(3392)', qty: 1, weightKg: 1417, cbm: 1.172, location: 'A1B2',
     inDate: '2026-09-02', inNo: 'IN0001', po: '4000000001', project: 'P043', customsNo: 'CUS001', cargoNo: 'CRG001', note: '역보세',
   })
+  expect(parseStockWorkbook(book(), '1.4.xlsx', new Date(2026, 11, 31))).toMatchObject({ date: '2027-01-04' })
   expect(parseStockWorkbook(book(), '재고.xlsx', now)).toEqual({ error: expect.any(String) })
 })
 

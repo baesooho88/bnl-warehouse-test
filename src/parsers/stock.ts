@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
 import type { CellValue } from '../domain/types'
-import { inferYear, normHeader, toIsoDate, toNumber, toText } from './cells'
+import { nameDate, normHeader, toIsoDate, toNumber, toText } from './cells'
 import { headerIndex, sheetToGrid } from './grid'
 
 /** 재고 현황 한 줄(BOX 단위 재고) */
@@ -38,8 +38,7 @@ export function parseStockWorkbook(data: ArrayBuffer | Uint8Array, fileName: str
 
   const m = fileName.normalize('NFC').match(/(?:(\d{4})\.)?(\d{1,2})\.(\d{1,2})/)
   if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) return { error: '파일 이름에서 날짜를 읽지 못했어요 (예: 11.12.xlsx)' }
-  const year = m[1] ? +m[1] : inferYear(+m[2], now)
-  const date = `${year}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+  const date = m[1] ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : nameDate(+m[2], +m[3], now)
 
   const h = grid.findIndex(isHeader)
   const idx = headerIndex(grid[h])
