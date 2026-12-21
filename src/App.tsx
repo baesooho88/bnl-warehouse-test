@@ -6,6 +6,7 @@ import { StatusBar } from './components/StatusBar'
 import { TabBar, type Tab } from './components/TabBar'
 import type { Inbound, Outbound } from './domain/types'
 import { stepWorkday, todayIso } from './lib/dates'
+import type { DispatchGroup } from './lib/outboundGroups'
 import { slideIn, swipeDir } from './lib/swipe'
 import { isPushSubscribed, pushOptedOut, pushSupported, setPushOptedOut, shouldRestorePush, subscribePush, unsubscribePush } from './push/push'
 import { local, remote, repo, sync } from './repo'
@@ -37,7 +38,7 @@ export default function App() {
   const touch = useRef<{ x: number; y: number } | null>(null)
   const swipeTo = useRef<((dir: 1 | -1) => void) | null>(null) // RI·달력 화면이 자기 날짜/달 넘기기를 걸어 둔다
   const [date, setDate] = useState(() => dateParam() ?? todayIso(new Date()))
-  const [detail, setDetail] = useState<Detail | null>(null)
+  const [details, setDetails] = useState<Detail[]>([]) // 겹쳐 연 상세: [차량, 그 안의 한 건]
   const [focusCntr, setFocusCntr] = useState(() => (dateParam() ? cntrParam() : null)) // 알림으로 연 컨테이너: 입출고 화면에서 그 컨테이너를 반짝인다
   const [dataVersion, setDataVersion] = useState(0)
   const [status, setStatus] = useState<SyncStatus>(sync.status())
@@ -60,7 +61,7 @@ export default function App() {
     await unsubscribePush(supabase)
     await sync.reset() // 진행 중 동기화가 지운 뒤에 옛 위치를 되살리지 않게 (clearAll 바로 앞)
     await local.clearAll()
-    setDetail(null)
+    setDetails([])
     setMe(null)
     setTabState('입출고')
     setDataVersion((v) => v + 1)
@@ -114,7 +115,7 @@ export default function App() {
     const onMessage = (e: MessageEvent) => {
       if (e.data?.type === 'open-date' && /^\d{4}-\d{2}-\d{2}$/.test(e.data.date)) {
         fixedDate.current = true
-        setDetail(null)
+        setDetails([])
         setTabState('입출고')
         setDate(e.data.date)
         setFocusCntr(typeof e.data.cntr === 'string' ? e.data.cntr : null)
@@ -124,10 +125,17 @@ export default function App() {
     return () => navigator.serviceWorker.removeEventListener('message', onMessage)
   }, [])
 
-  const openIn = useCallback((item: Inbound, bls?: string[]) => setDetail({ kind: 'in', item, bls }), [])
+  // 목록에서 열면 처음부터. PC에서는 두 겹이 열린 채로도 목록을 누를 수 있어 뒤로가기 기록도 한 겹으로 맞춘다
+  const openRoot = useCallback((d: Detail) => {
+    if (history.state?.detail > 1) history.back()
+    setDetails([d])
+  }, [])
+  const openIn = useCallback((item: Inbound, bls?: string[]) => openRoot({ kind: 'in', item, bls }), [openRoot])
   const focused = useCallback(() => setFocusCntr(null), [])
-  const openOut = useCallback((item: Outbound) => setDetail({ kind: 'out', item }), [])
-  const closeDetail = useCallback(() => setDetail(null), [])
+  const openOut = useCallback((item: Outbound) => openRoot({ kind: 'out', item }), [openRoot])
+  const openTruck = useCallback((group: DispatchGroup) => openRoot({ kind: 'truck', group }), [openRoot])
+  const openInTruck = useCallback((item: Outbound) => setDetails((s) => [s[0], { kind: 'out', item }]), [])
+  const closeDetail = useCallback((depth: number) => setDetails((s) => s.slice(0, depth - 1)), [])
   const changeDate = useCallback((d: string) => { fixedDate.current = false; setFocusCntr(null); setDate(d) }, [])
   // 입출고는 토·일을 건너뛴다(그 주말에 자료가 있으면 보여 줌)
   const stepDate = useCallback((d: string, dir: 1 | -1) =>
@@ -163,7 +171,7 @@ export default function App() {
   const current = tabs.includes(tab) ? tab : '입출고'
   const goTab = (t: Tab) => {
     if (t === current) return
-    if (detail) history.back() // PC에서는 상세 패널이 열린 채 메뉴를 누를 수 있다: 닫고 넘어간다(뒤로가기 기록도 정리)
+    if (details.length) history.go(-details.length) // PC에서는 상세 패널이 열린 채 메뉴를 누를 수 있다: 닫고 넘어간다(뒤로가기 기록도 정리)
     setSlide(tabs.indexOf(t) > tabs.indexOf(current) ? 'from-right' : 'from-left')
     setTabState(t)
   }
@@ -193,7 +201,7 @@ export default function App() {
       <div key={current} className={`tab-page ${slide}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {current === '입출고' && permission === 'default' && pushOn === false && VAPID_KEY && <PushCard onEnable={() => void enablePush()} />}
       {current === '입출고' && (
-        <ListScreen date={date} onDateChange={changeDate} stepDate={stepDate} onOpenIn={openIn} onOpenOut={openOut}
+        <ListScreen date={date} onDateChange={changeDate} stepDate={stepDate} onOpenIn={openIn} onOpenOut={openOut} onOpenTruck={openTruck}
           onGoUpload={() => goTab(role === 'admin' ? '올리기' : '입출고')} canUpload={role === 'admin'} dataVersion={dataVersion}
           focusCntr={focusCntr} onFocused={focused} />
       )}
@@ -204,7 +212,7 @@ export default function App() {
       {current === '올리기' && role === 'admin' && <UploadScreen onDataChanged={dataChanged} dataVersion={dataVersion} />}
       {current === '직원' && role === 'admin' && <StaffScreen />}
       </div>
-      {detail && <DetailScreen detail={detail} onBack={closeDetail} canEdit={can('container')} />}
+      {details.map((d, i) => <DetailScreen key={i} depth={i + 1} detail={d} onClose={closeDetail} onOpenOut={openInTruck} canEdit={can('container')} />)}
       <TabBar tabs={tabs} tab={current} onChange={goTab} />
     </div>
   )

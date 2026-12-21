@@ -1,3 +1,4 @@
+import { Icon } from './icons'
 import { SlidePill } from './motion'
 
 export type Tab = '입출고' | 'RI' | '검색' | '통계' | '달력' | '올리기' | '직원'
@@ -9,7 +10,8 @@ export function TabBar({ tabs, tab, onChange }: { tabs: Tab[]; tab: Tab; onChang
       <SlidePill />
       {tabs.map((t) => (
         <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => onChange(t)}>
-          {t}
+          <Icon name={t} />
+          <span>{t}</span>
         </button>
       ))}
     </nav>

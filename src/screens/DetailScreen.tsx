@@ -2,18 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import { CONTAINER_STATUSES, setStatus, statusKey, type ContainerStatus } from '../inbound/containerStatus'
 import { useContainerStatuses } from '../inbound/useContainerStatuses'
 import { supabase } from '../storage/cloud/supabase'
-import { num } from '../components/format'
+import { kg, num, tons } from '../components/format'
 import type { Inbound, Outbound } from '../domain/types'
 import { formatMD, todayIso } from '../lib/dates'
 import { splitPhones } from '../lib/phone'
 import { terminalLink } from '../lib/terminals'
-import { vehicleChips } from '../lib/outboundGroups'
+import { vehicleChips, type DispatchGroup } from '../lib/outboundGroups'
+import { destsOf, seqsOf, timesOf } from '../components/OutboundGroups'
 import { isUrgent, needsInspection } from '../lib/urgent'
 import { inspectLabel } from '../inspection/progress'
 import { useInspections } from '../inspection/useInspections'
 
 // bls: 같은 컨테이너에 실린 B/L들(혼재). 상태를 바꾸면 모두 함께 바뀐다.
-export type Detail = { kind: 'in'; item: Inbound; bls?: string[] } | { kind: 'out'; item: Outbound }
+export type Detail = { kind: 'in'; item: Inbound; bls?: string[] } | { kind: 'out'; item: Outbound } | { kind: 'truck'; group: DispatchGroup }
 
 function WithPhones({ text }: { text: string | null }) {
   if (!text) return <>-</>
@@ -39,15 +40,16 @@ function Fields({ rows }: { rows: [string, React.ReactNode][] }) {
 
 const d = (iso: string | null) => (iso ? `${iso} (${formatMD(iso)})` : '-')
 
-export function DetailScreen({ detail, onBack, canEdit = false }: { detail: Detail; onBack: () => void; canEdit?: boolean }) {
+/** depth: 몇 번째로 겹쳐 연 상세인지(차량 1 → 그 안의 한 건 2). 뒤로가기 한 번에 맨 위 하나만 닫힌다 */
+export function DetailScreen({ detail, depth, onClose, onOpenOut, canEdit = false }: { detail: Detail; depth: number; onClose: (depth: number) => void; onOpenOut: (x: Outbound) => void; canEdit?: boolean }) {
   // 휴대폰 뒤로가기 버튼으로도 닫히게 한다
   useEffect(() => {
     // StrictMode(개발 모드)에서 effect가 두 번 돌아도 기록은 한 번만 쌓는다
-    if (!history.state?.detail) history.pushState({ detail: true }, '')
-    const onPop = () => onBack()
+    if (!(history.state?.detail >= depth)) history.pushState({ detail: depth }, '')
+    const onPop = () => { if (!(history.state?.detail >= depth)) onClose(depth) }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [onBack])
+  }, [depth, onClose])
 
   // 빠르게 두 번 누르면 history.back()이 두 번 불려 앱 밖으로 나가므로 한 번만 처리한다
   const closing = useRef(false)
@@ -59,23 +61,23 @@ export function DetailScreen({ detail, onBack, canEdit = false }: { detail: Deta
   // PC에서는 Esc로도 닫는다
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || closing.current) return
+      if (e.key !== 'Escape' || closing.current || history.state?.detail !== depth) return
       closing.current = true
       history.back()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
-  const raw = detail.item.raw
+  }, [depth])
+  const raw = detail.kind === 'truck' ? {} : detail.item.raw
 
   return (
     <div className="detail" role="dialog" aria-modal="true" aria-label="상세">
       <header>
         <button onClick={close}>‹ 뒤로</button>
-        <strong>{detail.kind === 'in' ? `입고·${detail.item.port}` : '출고'}</strong>
+        <strong>{detail.kind === 'in' ? `입고·${detail.item.port}` : detail.kind === 'truck' ? [seqsOf(detail.group.items) && `${seqsOf(detail.group.items)}번`, detail.group.vehicles || '배차 전 출발'].filter(Boolean).join(', ') : '출고'}</strong>
       </header>
       <div className="body">
-        {detail.kind === 'in' ? <InboundBody x={detail.item} bls={detail.bls ?? [detail.item.bl]} canEdit={canEdit} /> : <OutboundBody x={detail.item} />}
+        {detail.kind === 'in' ? <InboundBody x={detail.item} bls={detail.bls ?? [detail.item.bl]} canEdit={canEdit} /> : detail.kind === 'truck' ? <TruckBody g={detail.group} onOpen={onOpenOut} /> : <OutboundBody x={detail.item} />}
         {Object.keys(raw).length > 0 && (
           <>
             <h2>원문 (변환하지 못한 값)</h2>
@@ -159,6 +161,38 @@ function OutboundBody({ x }: { x: Outbound }) {
         ['센터', x.center], ['BNL 입하일자', d(x.bnlInDate)],
         ['MEMO', <WithPhones text={x.memo} />], ['입고 검수 일자', needsInspection(x) && riDone ? <span className="badge ok">RI 완료 {formatMD(todayIso(new Date(riDone)))}</span> : needsInspection(x) ? <span className="badge inspect">{ri}</span> : d(x.inspectedDate)], ['신청자', x.requester], ['Location', x.location],
       ]} />
+    </>
+  )
+}
+
+/** 차 한 대분: 상차 전에 확인할 것 먼저, 그다음 도착지마다 실을 건 */
+function TruckBody({ g, onOpen }: { g: DispatchGroup; onOpen: (x: Outbound) => void }) {
+  const { progress } = useInspections()
+  const ri = g.items.flatMap((x) => { const l = inspectLabel(x, progress); return l ? [{ x, l }] : [] })
+  const same = g.vehicles ? g.items.filter((x) => x.sameDay).length : 0 // 배차 전에 나간 건은 챙길 것이 없다
+  const name = (x: Outbound) => <>{x.seq !== null && <b>{x.seq}번 </b>}<span className="mono">{x.bl ?? '-'}</span></>
+  return (
+    <>
+      {(ri.length > 0 || same > 0) && (
+        <section className="truck-alert">
+          <h2>상차 전에 확인할 것</h2>
+          {ri.map(({ x, l }) => <button key={x.id} onClick={() => onOpen(x)}><span>{name(x)}</span><b>{l}</b></button>)}
+          {same > 0 && <p>오늘 도착해야 하는 건 {same}건 <b>당일착</b></p>}
+        </section>
+      )}
+      <section className="truck-stats">
+        {[['건수', `${g.items.length}건`], ['중량', tons(g.weightKg)], ['도착', g.items[0].dispatch?.arrive ? formatMD(g.items[0].dispatch.arrive) : '당착']].map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}
+      </section>
+      {g.note && <div className="note-box truck-memo"><b>비고</b> <WithPhones text={g.note} /></div>}
+      {destsOf(g.items).map((dest) => {
+        const list = g.items.filter((x) => (x.destination ?? '도착지 없음') === dest)
+        return (
+          <section key={dest} className="truck-stop">
+            <h2><span>{dest}</span><b>{timesOf(list)}</b></h2>
+            {list.map((x) => <button key={x.id} onClick={() => onOpen(x)}><span>{name(x)}</span><span className="muted">{kg(x.weightKg)} ›</span></button>)}
+          </section>
+        )
+      })}
     </>
   )
 }

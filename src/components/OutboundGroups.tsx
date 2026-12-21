@@ -1,105 +1,119 @@
-import { useState } from 'react'
 import type { Outbound } from '../domain/types'
 import { formatDay } from '../lib/dates'
-import { groupByDispatch, seqLabel, sortBySeq, vehicleChips } from '../lib/outboundGroups'
+import { groupByDispatch, seqLabel, sortBySeq, vehicleChips, type DispatchGroup, type DispatchSection } from '../lib/outboundGroups'
+import { TODOS, todosOf, truckCount, type Todo } from '../lib/todo'
 import { inspectLabel, type ProgressMap } from '../inspection/progress'
 import { kg, tons } from './format'
-import { Expand } from './motion'
+import { Icon } from './icons'
+import { Odometer } from './motion'
 
-/**
- * 출고를 묶어 접어 둔다. 배차가 붙은 날은 도착일 → 차량(배차 줄)으로, 아니면 도착지별로.
- * 묶음 머리에 입문시간·RI 남은 수(단계별), 펼치면 한 건 2줄(B/L). 날짜가 바뀌면 부모가 key로 새로 만든다(모두 접힘).
- */
-export function OutboundGroups({ items, onOpen, progress }: { items: Outbound[]; onOpen: (x: Outbound) => void; progress?: ProgressMap }) {
-  const [open, setOpen] = useState<Set<string>>(() => new Set())
-  const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n })
+export const seqsOf = (items: Outbound[]) => seqLabel(items.flatMap((x) => (x.seq === null ? [] : [x.seq])))
+export const timesOf = (items: Outbound[]) => [...new Set(items.flatMap((x) => (x.gateTime ? [x.gateTime] : [])))].join('·')
+export const destsOf = (items: Outbound[]) => [...new Set(items.map((x) => x.destination ?? '도착지 없음'))]
 
-  // 펼치지 않아도 보이게: 입문시간과 검사필요 건수는 묶음 머리에
-  const times = (list: Outbound[]) => [...new Set(list.flatMap((x) => (x.gateTime ? [x.gateTime] : [])))].join('·')
-  const inspect = (list: Outbound[]) => {
-    const n = new Map<string, number>()
-    for (const x of list) { const l = inspectLabel(x, progress); if (l) n.set(l, (n.get(l) ?? 0) + 1) }
-    return [...n].map(([l, c]) => <span key={l} className="badge inspect">{l} {c}</span>)
-  }
-  const riBadge = (x: Outbound) => { const l = inspectLabel(x, progress); return l && <span className="badge inspect">{l}</span> }
-
-  const group = (k: string, head: React.ReactNode, list: Outbound[], showDest = false) => {
-    const isOpen = open.has(k)
-    return (
-      <section key={k} className="og-group">
-        <button className="og-head" aria-expanded={isOpen} onClick={() => toggle(k)}>
-          <span className="og-arrow" aria-hidden>{isOpen ? '▼' : '▶'}</span>
-          {head}
-        </button>
-        <Expand open={isOpen}>{list.map((x) => (
-          <button key={x.id} className="og-row" onClick={() => onOpen(x)}>
-            <span className="og-line1">
-              {x.seq !== null && <span className="og-seq">{x.seq}</span>}
-              {x.sameDay && <span className="badge urgent">당일착</span>}
-              {riBadge(x)}
-              <span className="og-item">{x.bl ?? '-'}</span>
-            </span>
-            <span className="og-line2">{x.qtyText ?? '-'} · {kg(x.weightKg)}{showDest && x.destination ? ` · ${x.destination}` : ''}</span>
-            <span className="og-chev" aria-hidden>›</span>
+/** 맨 위 세 칸: 상차 전에 확인할 일의 건수. 누르면 그 일이 있는 것만 본다(다시 누르면 전체) */
+export function TodoTiles({ counts, only, onPick }: { counts: Record<Todo, number>; only: Todo | null; onPick: (t: Todo | null) => void }) {
+  const icon = { 검사필요: 'RI', '재포장 대기': '재포장', 당일착: '시계' } as const
+  return (
+    <section className="todo" aria-label="출고 전에 확인할 일">
+      <h2>출고 전에 확인할 일</h2>
+      <div className="todo-grid">
+        {TODOS.map((t) => (
+          <button key={t} className={`todo-tile${t === '검사필요' ? ' hot' : ''}`} aria-pressed={only === t} disabled={!counts[t]} onClick={() => onPick(only === t ? null : t)}>
+            <Icon name={icon[t]} />
+            <b><Odometer value={counts[t]} /></b>
+            <span>{t}</span>
           </button>
-        ))}</Expand>
-      </section>
-    )
-  }
-
-  if (items.some((x) => x.dispatch)) {
-    return (
-      <div className="og">
-        {groupByDispatch(items).map((s) => (
-          <div key={`${s.arrive}|${s.invar}`}>
-            <button className="og-section" aria-expanded={!open.has(`h|${s.arrive}|${s.invar}`)} onClick={() => toggle(`h|${s.arrive}|${s.invar}`)}>
-              <span className="og-arrow" aria-hidden>{open.has(`h|${s.arrive}|${s.invar}`) ? '▶' : '▼'}</span>
-              {s.arrive ? `${formatDay(s.arrive)} 도착` : '당착'}
-              {s.invar && <span className="badge invar">INVAR</span>}
-              <span className="og-section-sum">{s.groups.reduce((n, g) => n + g.items.length, 0)}건</span>
-            </button>
-            <Expand open={!open.has(`h|${s.arrive}|${s.invar}`)}>{s.groups.map((g) => group(`d|${s.arrive}|${s.invar}|${g.key}`, (
-              // 출고 담당자는 '몇 번에 무슨 차'를 본다: 순번 먼저, 그 옆에 차량, 아래에 도착지
-              <span className="og-disp">
-                <span className="og-disp1">
-                  <b className="og-seqs">{seqLabel(g.items.flatMap((x) => (x.seq === null ? [] : [x.seq])))}</b>
-                  {g.vehicles
-                    ? vehicleChips(g.vehicles).map((c, i) => <span key={i} className={`og-veh ${c.tone}`}>{c.icon} {c.label}</span>)
-                    : <span className="og-veh none">배차 전 출발</span>}
-                </span>
-                {/* 비고는 잘리지 않게 줄을 따로, 검사필요는 시간 줄 앞에 */}
-                {g.note && <span className="og-note">{g.note}</span>}
-                <span className="og-disp2">
-                  {inspect(g.items)}
-                  {times(g.items) && <b className="og-time">{times(g.items)} · </b>}
-                  {[...new Set(g.items.map((x) => x.destination ?? '도착지 없음'))].join(' · ')} · {g.items.length}건 · {tons(g.weightKg)}
-                </span>
-              </span>
-            ), g.items, new Set(g.items.map((x) => x.destination)).size > 1))}</Expand>
-          </div>
         ))}
       </div>
-    )
+    </section>
+  )
+}
+
+/**
+ * 출고 목록. 배차가 붙은 날은 차량(배차 줄)마다 카드 하나, 확인할 일이 있는 차가 먼저. 누르면 그 차의 상세.
+ * 배차표가 오기 전에는 담당자가 번호를 보며 픽업하므로 출고번호 순 그대로.
+ */
+export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress }: {
+  items: Outbound[]; only: Todo | null; onOpen: (x: Outbound) => void; onOpenTruck: (g: DispatchGroup) => void; progress?: ProgressMap
+}) {
+  const dispatched = items.some((x) => x.dispatch)
+  const todos = (x: Outbound) => todosOf(x, progress, dispatched)
+
+  if (dispatched) {
+    const badges = (list: Outbound[]) => {
+      const n = new Map<string, number>()
+      for (const x of list) { const l = inspectLabel(x, progress); if (l) n.set(l, (n.get(l) ?? 0) + 1) }
+      const same = list.filter((x) => todos(x).includes('당일착')).length
+      return (n.size > 0 || same > 0) && (
+        <span className="truck-badges">
+          {[...n].map(([l, c]) => <span key={l} className="badge inspect">{l} {c}</span>)}
+          {same > 0 && <span className="badge urgent">당일착 {same}</span>}
+        </span>
+      )
+    }
+    const card = (g: DispatchGroup) => {
+      const chips = vehicleChips(g.vehicles)
+      return (
+        <button key={g.key} className="truck" onClick={() => onOpenTruck(g)}>
+          <span className={`truck-disc og-veh ${chips[0]?.tone ?? 't1'}`} aria-hidden>{chips[0]?.icon ?? '✓'}</span>
+          <span className="truck-main">
+            <span className="truck-top">
+              <b className="og-seqs">{seqsOf(g.items)}</b>
+              <span className="truck-veh">{[g.vehicles || '배차 전 출발', timesOf(g.items)].filter(Boolean).join(', ')}</span>
+            </span>
+            {g.note && <span className="truck-note">{g.note}</span>}
+            <span className="truck-dest">{destsOf(g.items).join(', ')} · <span>{g.items.length}건 · {tons(g.weightKg)}</span></span>
+            {badges(g.items)}
+          </span>
+        </button>
+      )
+    }
+    const sections = groupByDispatch(items)
+    const need = (g: DispatchGroup) => g.items.some((x) => (only ? todos(x).includes(only) : todos(x).length > 0))
+    const part = (title: string, want: boolean) => {
+      const list: DispatchSection[] = sections.map((s) => ({ ...s, groups: s.groups.filter((g) => need(g) === want) })).filter((s) => s.groups.length)
+      if (!list.length) return null
+      return (
+        <section className="truck-part">
+          <h2>{title} <b>{list.reduce((n, s) => n + s.groups.reduce((m, g) => m + truckCount(g.vehicles), 0), 0)}대</b></h2>
+          {list.map((s) => (
+            <div key={`${s.arrive}|${s.invar}`}>
+              <h3 className="og-section">
+                {s.arrive ? `${formatDay(s.arrive)} 도착` : '당착'}
+                {s.invar && <span className="badge invar">INVAR</span>}
+                <span className="og-section-sum">{s.groups.reduce((n, g) => n + g.items.length, 0)}건</span>
+              </h3>
+              {s.groups.map(card)}
+            </div>
+          ))}
+        </section>
+      )
+    }
+    return <div className="og">{part(only ? `${only} 차` : '확인이 필요한 차', true)}{!only && part('확인할 것 없는 차', false)}</div>
   }
 
-  // 배차표가 오기 전: 출고 담당자가 번호를 보며 픽업하므로 접지 않고 출고번호 순으로 한 줄씩
+  const list = sortBySeq(only ? items.filter((x) => todos(x).includes(only)) : items)
   return (
     <>
-    <h2 className="og-section">출고 · 출고번호 순<span className="og-section-sum">{items.length}건</span></h2>
+    <h2 className="og-section">출고 · 출고번호 순{only && ` · ${only}만`}<span className="og-section-sum">{list.length}건</span></h2>
     <div className="og og-flat">
-      {sortBySeq(items).map((x) => (
-        <button key={x.id} className="og-row og-card" onClick={() => onOpen(x)}>
-          <span className="og-line1">
-            <b className="og-no">{x.seq ?? '-'}</b>
-            {x.sameDay && <span className="badge urgent">당일착</span>}
-            {riBadge(x)}
-            {x.gateTime && <b className="og-time">{x.gateTime}</b>}
-            <span className="og-item">{x.destination ?? '도착지 없음'}</span>
-          </span>
-          <span className="og-line2">{x.bl ?? '-'} · {x.qtyText ?? '-'} · {kg(x.weightKg)}</span>
-          <span className="og-chev" aria-hidden>›</span>
-        </button>
-      ))}
+      {list.map((x) => {
+        const ri = inspectLabel(x, progress)
+        return (
+          <button key={x.id} className="og-row og-card" onClick={() => onOpen(x)}>
+            <span className="og-line1">
+              <b className="og-no">{x.seq ?? '-'}</b>
+              {x.sameDay && <span className="badge urgent">당일착</span>}
+              {ri && <span className="badge inspect">{ri}</span>}
+              {x.gateTime && <b className="og-time">{x.gateTime}</b>}
+              <span className="og-item">{x.destination ?? '도착지 없음'}</span>
+            </span>
+            <span className="og-line2">{x.bl ?? '-'} · {x.qtyText ?? '-'} · {kg(x.weightKg)}</span>
+            <span className="og-chev" aria-hidden>›</span>
+          </button>
+        )
+      })}
     </div>
     </>
   )
