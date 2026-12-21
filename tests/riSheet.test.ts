@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
 import { expect, test } from 'vitest'
-import { parseRiWorkbook, riQty, riWms } from '../src/parsers/ri'
+import { mergeRiRows, parseRiWorkbook, riQty, riWms, type RiItem } from '../src/parsers/ri'
 
 const H = ['B/L No.', 'P/O No.', 'Hull No.', '검수량', 'Description.', 'WMS\nLocation', 'PRESERVATION', null, 'BOX no.', 'RI 준비 위치', '비고']
 const SUB = [null, null, null, null, null, null, '작업필요', 'REPORT', null, null, null]
@@ -44,4 +44,13 @@ test('표시용: 검수량은 "3/3 Box", WMS 위치는 칸마다', () => {
   expect(riWms('2-A(2)\n8-D(1)')).toEqual(['2-A ×2', '8-D ×1'])
   expect(riWms('M0101')).toEqual(['M0101'])
   expect(riWms(null)).toEqual([])
+})
+
+test('카드 표시: 내용이 같은 줄은 하나로, P/O는 모으고 다른 줄은 남긴다', () => {
+  const row = (x: Partial<RiItem>): RiItem => ({
+    baseDate: '2026-11-11', idx: 0, bl: 'TESTBL0001', po: null, hull: '1001', qtyText: '전량[2]\n중 2Box', item: '밸브', wms: null,
+    presWork: null, presReport: null, box: 'ALL', riLocation: '0-E', note: null, ...x,
+  })
+  const merged = mergeRiRows([row({ po: 'A' }), row({ idx: 1 }), row({ idx: 2, po: 'B' }), row({ idx: 3, po: 'A' }), row({ idx: 4, box: '2 BOX' })])
+  expect(merged.map((x) => [x.idx, x.po, x.box])).toEqual([[0, 'A, B', 'ALL'], [4, null, '2 BOX']])
 })

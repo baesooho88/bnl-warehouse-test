@@ -7,7 +7,7 @@ import { riTarget, setCount, STEPS, stepLabel, stepOf, undoLast, withTarget, typ
 import { fetchRi, latestRiDate, onRiChange } from '../inspection/ri'
 import { useInspections } from '../inspection/useInspections'
 import { addDays, todayIso } from '../lib/dates'
-import { riQty, riWms, type RiItem } from '../parsers/ri'
+import { mergeRiRows, riQty, riWms, type RiItem } from '../parsers/ri'
 import { supabase } from '../storage/cloud/supabase'
 
 const time = (iso: string) => {
@@ -138,13 +138,13 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
       {message && <p className="sheet-msg" role="alert">{message}</p>}
 
       <div className="ri-grid">
-      {cards.map(({ bl, rows, p }) => card(`ri${rows[0].idx}`, bl, p, rows.map((x) => (
+      {cards.map(({ bl, rows, p }) => card(`ri${rows[0].idx}`, bl, p, mergeRiRows(rows).map((x) => (
         <div key={x.idx}>
           <div className="item">{x.item ?? '(품명 없음)'}</div>
           <div className="meta">{[x.riLocation && `준비 위치 ${x.riLocation}`, x.hull && `호선 ${x.hull}`, x.po && `PO ${x.po}`, riQty(x.qtyText), x.box !== 'ALL' && x.box].filter(Boolean).join(' · ')}</div>
           {(x.presWork || x.presReport) && <div className="meta">PRESERVATION {[x.presWork && `작업필요 ${x.presWork}`, x.presReport && `REPORT ${x.presReport}`].filter(Boolean).join(' · ')}</div>}
         </div>
-      )), [...new Set(rows.flatMap((x) => riWms(x.wms)))], rows.map((x) => x.note).filter(Boolean).join(' / ') || null))}
+      )), [...new Set(rows.flatMap((x) => riWms(x.wms)))], [...new Set(rows.map((x) => x.note).filter(Boolean))].join(' / ') || null))}
       </div>
       {sheet && <RiSheet bl={sheet.bl} value={sheet.value} onSave={(p) => saveCounts(sheet.bl, p)} onClose={closeSheet} />}
     </>

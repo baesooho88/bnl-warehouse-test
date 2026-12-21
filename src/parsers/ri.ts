@@ -67,3 +67,13 @@ export const riQty = (s: string | null) => {
 /** '2-A(2)\n8-D(1)' → ['2-A ×2', '8-D ×1'] */
 export const riWms = (s: string | null) =>
   (s ?? '').split(/\n+/).map((x) => x.trim()).filter(Boolean).map((x) => x.replace(/^(.+?)\s*\((\d+)\)$/, '$1 ×$2'))
+
+/** 카드 표시용: 품명·위치·호선·수량 등이 같은 줄은 하나로 합치고 P/O만 모은다(WMS·비고는 카드에서 따로 모아 보여 준다) */
+export function mergeRiRows(rows: RiItem[]): RiItem[] {
+  const groups = new Map<string, RiItem[]>()
+  for (const x of rows) {
+    const key = JSON.stringify([x.item, x.riLocation, x.hull, x.qtyText, x.box, x.presWork, x.presReport])
+    groups.set(key, [...(groups.get(key) ?? []), x])
+  }
+  return [...groups.values()].map((g) => ({ ...g[0], po: [...new Set(g.map((x) => x.po).filter(Boolean))].join(', ') || null }))
+}
