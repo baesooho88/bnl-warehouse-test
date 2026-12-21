@@ -39,6 +39,7 @@ export function StatusBar(props: {
 
   return (
     <div className={`statusbar ${!online ? 'offline' : status.state}`}>
+      <img src={`${import.meta.env.BASE_URL}logo.png`} alt="BNL" width={80} height={30} />
       <span role="status">{text}</span>
       {online && status.state === 'error' && <button className="link" onClick={props.onRetry}>다시 시도</button>}
       <button className="menu-btn" aria-label="메뉴" aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
