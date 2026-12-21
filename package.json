@@ -13,6 +13,8 @@
     "agent:build": "vite build --config vite.agent.config.ts",
     "agent:login": "node dist-ssr/agent.mjs login",
     "agent:check": "node dist-ssr/agent.mjs check",
+    "agent:vacation-check": "node dist-ssr/agent.mjs vacation-check",
+    "agent:vacation-start": "node dist-ssr/agent.mjs vacation-start",
     "agent:install": "npm run agent:build && powershell -NoProfile -ExecutionPolicy Bypass -File agent/install.ps1",
     "agent:uninstall": "powershell -NoProfile -ExecutionPolicy Bypass -File agent/uninstall.ps1"
   },

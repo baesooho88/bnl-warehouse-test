@@ -75,7 +75,7 @@ export function loadVacationState(dir: string): VacationState | null {
 }
 
 export const mailKey = (m: Mail) => m.id || `${m.subject}|${m.received}`
-const say = (e: Entry) => `${formatMD(e.date)} ${e.name} ${e.op === 'change' ? `${e.from} → ${e.to} 변경` : e.op === 'cancel' ? `${e.type} 취소` : e.type}`
+export const say = (e: Entry) => `${formatMD(e.date)} ${e.name} ${e.op === 'change' ? `${e.from} → ${e.to} 변경` : e.op === 'cancel' ? `${e.type} 취소` : e.type}`
 
 /** 휴가 폴더의 새 메일을 달력에 반영한다. 매분 불리지만 확인 시각에만 아웃룩을 읽는다. */
 export async function runVacations(deps: VacationDeps): Promise<void> {

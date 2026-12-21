@@ -8,11 +8,16 @@ import { addDays, todayIso } from '../src/lib/dates'
 import { uploadFiles } from '../src/lib/upload'
 import type { Outbound } from '../src/domain/types'
 import type { UploadRepository } from '../src/storage/repository'
+import { addVacation, changeTypeIf, deleteVacationIf, fetchDates } from '../src/vacation/vacations'
 import { listFolders, readFolders, readStable } from './folders'
+import { readMails } from './outlook'
 import { fileDate, FOLDERS } from './rules'
 import { runOnce } from './run'
 import { connect, openClient } from './session'
 import { writeWhole } from './state'
+import { parseVacationMail } from './vacationMail'
+import { loadVacationState, runVacations, saveVacationState, type Calendar } from './vacationRun'
+import { guarded, preview, start, type Preview } from './vacationStart'
 import { protect, toast, unprotect } from './windows'
 
 // %LOCALAPPDATA%가 아니라 사용자 폴더: 앱마다 따로 보이는 일이 없다
@@ -32,21 +37,75 @@ function dropOldLogs() {
   for (const f of fs.readdirSync(LOGS)) if (/^\d{4}-\d\d-\d\d\.log$/.test(f) && f < keep) fs.rmSync(path.join(LOGS, f))
 }
 
+const VACATION = path.join(DIR, 'vacation.json')
+const PREVIEW = path.join(DIR, 'vacation-preview.json')
+
+async function openCalendar(): Promise<Calendar | 'login'> {
+  const c = await connect(openClient(DIR, crypto))
+  if (c === 'login') return c
+  return {
+    fetch: (dates) => fetchDates(c.db, dates),
+    add: (v) => addVacation(c.db, v),
+    remove: (v) => deleteVacationIf(c.db, v),
+    change: (v, to) => changeTypeIf(c.db, v, to),
+  }
+}
+
+/** 아웃룩 계정과 폴더 이름. 이 파일이 없으면 휴가 기능은 꺼진 것이다. */
+function mailbox(): { account: string; folder: string } {
+  const box = JSON.parse(fs.readFileSync(VACATION, 'utf8'))
+  if (!box.account || !box.folder) throw new Error('vacation.json에 account와 folder를 적어 주세요')
+  return box
+}
+
 async function run() {
-  try {
+  const report = (what: string) => (text: string) => { log(`${what} 멈춤: ${text}`); toast(`${what}가 멈췄어요: ${text}`) }
+  await guarded(path.join(DIR, 'last-error.json'), async () => {
     dropOldLogs()
     const folders = readFolders(DIR)
     await runOnce({ dir: DIR, now: () => new Date(), list: () => listFolders(folders, new Date()), read: readStable, connect: () => connect(openClient(DIR, crypto)), notify: toast, log })
-  } catch (e) {
-    // 매분 되풀이되므로 같은 오류는 하루 한 번만 남기고 알린다
-    const text = e instanceof Error ? e.message : String(e)
-    const file = path.join(DIR, 'last-error.json')
-    const now = JSON.stringify({ date: todayIso(new Date()), text })
-    if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === now) return
-    log(`멈춤: ${text}`)
-    writeWhole(file, now)
-    toast(`자동 업로드가 멈췄어요: ${text}`)
+  }, report('자동 업로드'), new Date())
+  await guarded(path.join(DIR, 'last-error-vacation.json'), async () => {
+    if (!fs.existsSync(VACATION)) return
+    await runVacations({ dir: DIR, now: () => new Date(), read: (skip) => readMails(mailbox(), 60, skip), connect: openCalendar, notify: toast, log })
+  }, report('휴가 등록'), new Date())
+}
+
+/** 폴더의 메일을 모두 해석해 보여 주고, 넣을 휴가 목록을 파일로 남긴다. 달력은 읽기만 한다. */
+async function vacationCheck() {
+  const box = readMails(mailbox(), null, [], 90_000)
+  if (box.status !== 'ok') throw new Error(box.status === 'off' ? '아웃룩이 꺼져 있어요' : '아웃룩에서 휴가 폴더를 찾지 못했어요')
+  const calendar = await openCalendar()
+  if (calendar === 'login') throw new Error('먼저 로그인해 주세요 (npm run agent:login)')
+  const now = new Date()
+  const dates = [...new Set(box.mails.flatMap((m) => parseVacationMail(m).entries.map((e) => e.date)))].filter((d) => d >= todayIso(now))
+  const r = preview(box.mails, dates.length ? await calendar.fetch(dates) : [], now)
+  console.log(`메일 ${box.mails.length}통: 자동 처리 ${r.clear}통, 확인 필요 ${r.unclear.length}통`)
+  for (const u of r.unclear) console.log(`- ${u.subject}\n    ${u.lines.join('\n    ')}`)
+  if (r.differs.length) console.log(`\n달력과 다른 휴가(바꾸지 않아요)\n${r.differs.join('\n')}`)
+  console.log(`\n달력에 넣을 휴가 ${r.preview.rows.length}건`)
+  r.preview.rows.forEach((v, i) => console.log(`${i + 1}. ${v.date} ${v.name} ${v.type}`))
+  writeWhole(PREVIEW, JSON.stringify(r.preview))
+  console.log('확인만 했고 아무것도 넣지 않았어요.')
+}
+
+async function vacationStart() {
+  const [flag, ...rest] = process.argv.slice(3)
+  if (flag && (flag !== '--except' || !rest.length)) throw new Error('사용법: npm run agent:vacation-start -- --except 2,5')
+  const except = rest.join(',').split(/[,\s]+/).filter(Boolean).map(Number) // PowerShell은 2,5를 둘로 나눠 넘긴다
+  if (loadVacationState(DIR)) throw new Error('휴가 등록이 이미 켜져 있어요')
+  if (!fs.existsSync(PREVIEW)) throw new Error('먼저 확인해 주세요 (npm run agent:vacation-check)')
+  const calendar = await openCalendar()
+  if (calendar === 'login') throw new Error('먼저 로그인해 주세요 (npm run agent:login)')
+  let added = 0
+  const add: Calendar['add'] = async (v) => {
+    const result = await calendar.add(v)
+    if (result === 'ok') { added++; log(`휴가 추가 ${v.date} ${v.name} ${v.type}`) }
+    return result
   }
+  saveVacationState(DIR, await start(JSON.parse(fs.readFileSync(PREVIEW, 'utf8')) as Preview, except, { add }, new Date()))
+  fs.rmSync(PREVIEW)
+  console.log(`${added}건을 넣고 휴가 메일 자동 등록을 켰어요.`)
 }
 
 async function login() {
@@ -98,9 +157,9 @@ async function check() {
   if (bad) process.exitCode = 1
 }
 
-const command = { run, login, check }[process.argv[2] ?? '']
+const command = { run, login, check, 'vacation-check': vacationCheck, 'vacation-start': vacationStart }[process.argv[2] ?? '']
 if (!command) {
-  console.error('사용법: agent.mjs run | login | check')
+  console.error('사용법: agent.mjs run | login | check | vacation-check | vacation-start')
   process.exit(1)
 }
 command().then(() => process.exit(), (e) => {
