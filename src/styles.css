@@ -397,7 +397,7 @@ body:has(.detail) { overflow: hidden; }
 .og-no { min-width: 28px; font-size: 17px; font-variant-numeric: tabular-nums; }
 
 /* ── 넓은 화면(PC 브라우저) ── 휴대폰 화면은 그대로 두고, 1024px 이상에서만 배치를 바꾼다 */
-.tabbar-brand, .io-head { display: none; }
+.tabbar-brand { display: none; }
 @media (min-width: 1024px) {
   :root { --side-w: 216px; }
   /* 아래 탭 → 왼쪽 메뉴 */
@@ -412,13 +412,9 @@ body:has(.detail) { overflow: hidden; }
   .app[data-tab='검색'] .tab-page, .app[data-tab='올리기'] .tab-page, .app[data-tab='직원'] .tab-page { max-width: 760px; }
   .tab-page { min-height: 0; }
 
-  /* 입출고: 입고 | 출고 두 칸 */
-  .io-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 24px; align-items: start; }
-  .io-col { order: 1; }
-  .io-in { order: 0; }
-  .io-head { display: flex; margin-top: 0; }
-  .io-col > .og-section:first-child, .truck-part:first-child > h2 { margin-top: 0; }
-  .todo { max-width: 620px; }
+  /* 입출고: 카드를 두 줄씩 */
+  .truck-list, .in-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+  .io-tabs, .todo { max-width: 620px; }
 
   /* RI 카드 두 줄씩, 통계 요약 네 칸 */
   .ri-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
@@ -477,7 +473,6 @@ body:has(.detail) { overflow: hidden; }
 .note-box { border-radius: 8px; }
 .card .top .bl { font-size: 15px; font-weight: 600; }
 .og-flat { border-left: 1px solid var(--line); }
-.io-head { display: flex; }
 
 /* 컨테이너 상태는 색보다 모양: ■ 반입 · ◧ 입고 · □ 예정 */
 .cntr, .cntr.s-in, .cntr.s-done { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 1px 0; font-weight: 600; color: var(--text); }
@@ -541,10 +536,13 @@ body:has(.detail) { overflow: hidden; }
 .tabbar button[aria-current='page'] .icon { stroke-width: 2.4; }
 @media (min-width: 1024px) { .tabbar button { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; font-size: 16px; } }
 
+/* 입고 | 출고: 화면 너비를 반씩 */
+.io-tabs button { flex: 1; min-height: 46px; font-size: 17px; font-weight: 600; }
+
 /* 출고 전에 확인할 일 */
 .todo { margin-bottom: 16px; }
-.todo h2, .truck-part > h2 { font-size: 16px; font-weight: 700; margin: 4px 0 8px; }
-.todo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.todo h2 { font-size: 16px; font-weight: 700; margin: 4px 0 8px; }
+.todo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .todo-tile { display: flex; flex-direction: column; align-items: flex-start; padding: 12px; text-align: left; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text); }
 .todo-tile b { font-size: 30px; font-weight: 700; line-height: 1.2; margin-top: 8px; font-variant-numeric: tabular-nums; }
 .todo-tile > span { font-weight: 500; font-size: 15px; white-space: nowrap; letter-spacing: -.02em; }
@@ -554,8 +552,6 @@ body:has(.detail) { overflow: hidden; }
 .in-sum { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
 
 /* 차량 카드 */
-.truck-part > h2 { margin: 18px 0 0; }
-.truck-part h3 { margin: 8px 0 6px; }
 .truck { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; margin-bottom: 8px; text-align: left; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text); }
 .truck-disc { width: 42px; height: 42px; padding: 0; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; font-size: 20px; }
 .truck-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; word-break: keep-all; overflow-wrap: anywhere; }

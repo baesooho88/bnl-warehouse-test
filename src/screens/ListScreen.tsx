@@ -13,7 +13,8 @@ import type { DispatchGroup } from '../lib/outboundGroups'
 import { TODOS, todosOf, type Todo } from '../lib/todo'
 import type { DayData } from '../storage/repository'
 
-type Filter = '전체' | '입고' | '출고'
+type Filter = '입고' | '출고'
+const FILTER_KEY = 'io-filter' // 마지막에 본 쪽을 이 기기에 기억한다
 
 export function ListScreen(props: {
   date: string
@@ -30,7 +31,7 @@ export function ListScreen(props: {
 }) {
   const { date, dataVersion, focusCntr, onFocused, onOpenIn } = props
   const [data, setData] = useState<DayData | null>(null)
-  const [filter, setFilter] = useState<Filter>('전체')
+  const [filter, setFilter] = useState<Filter>(() => (localStorage.getItem(FILTER_KEY) === '입고' ? '입고' : '출고'))
   const [open, setOpen] = useState<Set<string>>(() => new Set())
   const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n })
 
@@ -51,21 +52,22 @@ export function ListScreen(props: {
     const g = groups.find((xs) => xs.some((x) => x.containers.some((c) => c.no === focusCntr)))
     if (!g) return
     onFocused?.()
-    setFilter('전체')
+    setFilter('입고')
     if (g.length > 1) setOpen((s) => new Set(s).add(g[0].id))
     setFlash(focusCntr)
-    requestAnimationFrame(() => document.getElementById(`in-${g[0].id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
   }, [focusCntr, groups, onFocused])
   // 반짝임을 끝내 두어야 같은 컨테이너 알림이 또 와도 다시 반짝인다
   useEffect(() => {
     if (!flash) return
+    // '출고'를 보다가 알림을 눌렀으면 입고 카드가 이제 막 그려졌다: 그린 뒤에 내려간다
+    document.querySelector('.cntr.flash')?.closest('.card')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     const t = setTimeout(() => setFlash(null), 4000)
     return () => clearTimeout(t)
   }, [flash])
   const { statuses } = useContainerStatuses(inbound.map((x) => x.bl))
   const outbound = data?.outbound ?? []
   const { progress } = useInspections()
-  // 상차 전에 확인할 일(검사·재포장·당일착). 고른 칸은 날짜를 넘기거나 그 일이 다 끝나면 풀린다
+  // 상차 전에 확인할 일(검사·당일착). 고른 칸은 날짜를 넘기거나 그 일이 다 끝나면 풀린다
   const dispatched = outbound.some((x) => x.dispatch)
   const counts = Object.fromEntries(TODOS.map((t) => [t, outbound.filter((x) => todosOf(x, progress, dispatched).includes(t)).length])) as Record<Todo, number>
   const [pick, setPick] = useState<{ date: string; todo: Todo } | null>(null)
@@ -85,30 +87,29 @@ export function ListScreen(props: {
         </div>
       ) : (
         <>
-          {filter !== '입고' && outbound.length > 0 && <TodoTiles counts={counts} only={only} onPick={(todo) => setPick(todo && { date, todo })} />}
-          <div className="filters has-pill" role="group" aria-label="구분">
+          <div className="filters io-tabs has-pill" role="group" aria-label="구분">
             <SlidePill />
-            {(['전체', '입고', '출고'] as Filter[]).map((f) => (
-              <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}{f === '입고' ? ` ${inbound.length}` : f === '출고' ? ` ${outbound.length}` : ''}</button>
+            {(['입고', '출고'] as Filter[]).map((f) => (
+              <button key={f} aria-pressed={filter === f} onClick={() => { setFilter(f); localStorage.setItem(FILTER_KEY, f) }}>{f} {f === '입고' ? inbound.length : outbound.length}</button>
             ))}
           </div>
-          {/* 넓은 화면(PC)에서는 입고 | 출고 두 칸, 휴대폰에서는 확인할 일이 있는 출고부터 */}
-          <div className="io-cols">
-            {filter !== '입고' && outbound.length > 0 && (
-              <div className="io-col">
-                <OutboundGroups key={props.date} items={outbound} only={only} onOpen={props.onOpenOut} onOpenTruck={props.onOpenTruck} progress={progress} />
-              </div>
-            )}
-            {filter !== '출고' && inbound.length > 0 && (
-              <div className="io-col io-in">
-                <h2 className="og-section io-head">입고<span className="og-section-sum">{inbound.length}건</span></h2>
-                <p className="in-sum">북항 {inCount('북항')} · 신항 {inCount('신항')}{inCount('LCL') > 0 && ` · LCL ${inCount('LCL')}`} · 컨테이너 {inbound.reduce((s, x) => s + x.containers.length, 0)}대 · {tons(inbound.reduce((s, x) => s + (x.weightKg ?? 0), 0))}</p>
+          {data !== null && !(filter === '입고' ? inbound : outbound).length && <p className="empty">이 날짜에는 {filter}가 없어요</p>}
+          {filter === '입고' && inbound.length > 0 && (
+            <>
+              <p className="in-sum">북항 {inCount('북항')} · 신항 {inCount('신항')}{inCount('LCL') > 0 && ` · LCL ${inCount('LCL')}`} · 컨테이너 {inbound.reduce((s, x) => s + x.containers.length, 0)}대 · {tons(inbound.reduce((s, x) => s + (x.weightKg ?? 0), 0))}</p>
+              <div className="in-list">
                 {groups.map((g) => (g.length === 1
                   ? <InboundCard key={g[0].id} item={g[0]} onOpen={onOpenIn} statuses={statuses} flash={flash} />
                   : <InboundGroupCard key={g[0].id} items={g} open={open.has(g[0].id)} onToggle={() => toggle(g[0].id)} onOpen={onOpenIn} statuses={statuses} flash={flash} />))}
               </div>
-            )}
-          </div>
+            </>
+          )}
+          {filter === '출고' && outbound.length > 0 && (
+            <>
+              <TodoTiles counts={counts} only={only} onPick={(todo) => setPick(todo && { date, todo })} />
+              <OutboundGroups key={props.date} items={outbound} only={only} onOpen={props.onOpenOut} onOpenTruck={props.onOpenTruck} progress={progress} />
+            </>
+          )}
         </>
       )}
     </>

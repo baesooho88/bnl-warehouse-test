@@ -1,7 +1,7 @@
 import type { Outbound } from '../domain/types'
 import { formatDay } from '../lib/dates'
-import { groupByDispatch, seqLabel, sortBySeq, vehicleChips, type DispatchGroup, type DispatchSection } from '../lib/outboundGroups'
-import { TODOS, todosOf, truckCount, type Todo } from '../lib/todo'
+import { groupByDispatch, seqLabel, sortBySeq, vehicleChips, type DispatchGroup } from '../lib/outboundGroups'
+import { TODOS, todosOf, type Todo } from '../lib/todo'
 import { inspectLabel, type ProgressMap } from '../inspection/progress'
 import { kg, tons } from './format'
 import { Icon } from './icons'
@@ -11,9 +11,9 @@ export const seqsOf = (items: Outbound[]) => seqLabel(items.flatMap((x) => (x.se
 export const timesOf = (items: Outbound[]) => [...new Set(items.flatMap((x) => (x.gateTime ? [x.gateTime] : [])))].join('·')
 export const destsOf = (items: Outbound[]) => [...new Set(items.map((x) => x.destination ?? '도착지 없음'))]
 
-/** 맨 위 세 칸: 상차 전에 확인할 일의 건수. 누르면 그 일이 있는 것만 본다(다시 누르면 전체) */
+/** 맨 위 두 칸: 상차 전에 확인할 일의 건수. 누르면 그 일이 있는 것만 본다(다시 누르면 전체) */
 export function TodoTiles({ counts, only, onPick }: { counts: Record<Todo, number>; only: Todo | null; onPick: (t: Todo | null) => void }) {
-  const icon = { 검사필요: 'RI', '재포장 대기': '재포장', 당일착: '시계' } as const
+  const icon = { 검사필요: 'RI', 당일착: '시계' } as const
   return (
     <section className="todo" aria-label="출고 전에 확인할 일">
       <h2>출고 전에 확인할 일</h2>
@@ -31,7 +31,7 @@ export function TodoTiles({ counts, only, onPick }: { counts: Record<Todo, numbe
 }
 
 /**
- * 출고 목록. 배차가 붙은 날은 차량(배차 줄)마다 카드 하나, 확인할 일이 있는 차가 먼저. 누르면 그 차의 상세.
+ * 출고 목록. 배차가 붙은 날은 차량(배차 줄)마다 카드 하나, 배차표 순서 그대로. 누르면 그 차의 상세.
  * 배차표가 오기 전에는 담당자가 번호를 보며 픽업하므로 출고번호 순 그대로.
  */
 export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress }: {
@@ -69,28 +69,24 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress }: {
         </button>
       )
     }
+    // 확인할 일을 골랐으면 그 일이 있는 차만(차 안의 다른 건도 함께 보인다)
     const sections = groupByDispatch(items)
-    const need = (g: DispatchGroup) => g.items.some((x) => (only ? todos(x).includes(only) : todos(x).length > 0))
-    const part = (title: string, want: boolean) => {
-      const list: DispatchSection[] = sections.map((s) => ({ ...s, groups: s.groups.filter((g) => need(g) === want) })).filter((s) => s.groups.length)
-      if (!list.length) return null
-      return (
-        <section className="truck-part">
-          <h2>{title} <b>{list.reduce((n, s) => n + s.groups.reduce((m, g) => m + truckCount(g.vehicles), 0), 0)}대</b></h2>
-          {list.map((s) => (
-            <div key={`${s.arrive}|${s.invar}`}>
-              <h3 className="og-section">
-                {s.arrive ? `${formatDay(s.arrive)} 도착` : '당착'}
-                {s.invar && <span className="badge invar">INVAR</span>}
-                <span className="og-section-sum">{s.groups.reduce((n, g) => n + g.items.length, 0)}건</span>
-              </h3>
-              {s.groups.map(card)}
-            </div>
-          ))}
-        </section>
-      )
-    }
-    return <div className="og">{part(only ? `${only} 차` : '확인이 필요한 차', true)}{!only && part('확인할 것 없는 차', false)}</div>
+      .map((s) => ({ ...s, groups: only ? s.groups.filter((g) => g.items.some((x) => todos(x).includes(only))) : s.groups }))
+      .filter((s) => s.groups.length)
+    return (
+      <div className="og">
+        {sections.map((s) => (
+          <section key={`${s.arrive}|${s.invar}`}>
+            <h2 className="og-section">
+              {s.arrive ? `${formatDay(s.arrive)} 도착` : '당착'}
+              {s.invar && <span className="badge invar">INVAR</span>}
+              <span className="og-section-sum">{s.groups.reduce((n, g) => n + g.items.length, 0)}건</span>
+            </h2>
+            <div className="truck-list">{s.groups.map(card)}</div>
+          </section>
+        ))}
+      </div>
+    )
   }
 
   const list = sortBySeq(only ? items.filter((x) => todos(x).includes(only)) : items)
