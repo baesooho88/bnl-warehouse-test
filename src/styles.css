@@ -16,6 +16,9 @@
   --out-soft: #FBEDE2;
   --urgent: #B42318;
   --urgent-soft: #FDECEA;
+  --st-in: #1769AA; /* 컨테이너 입고 */
+  --st-done: #187A33; /* 컨테이너 반입 */
+  --on-st: #fff;
   --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --gutter: 16px;
   --r: 12px;
@@ -39,6 +42,9 @@
     --out-soft: #3A2614;
     --urgent: #FF8A80;
     --urgent-soft: #45201F;
+    --st-in: #7CC0F5;
+    --st-done: #7FD99A;
+    --on-st: #0E1322;
     color-scheme: dark;
   }
 }
@@ -331,14 +337,10 @@ body:has(.detail) { overflow: hidden; }
 .card-row { display: flex; gap: 8px; align-items: flex-start; }
 .card-main { flex: 1; min-width: 0; }
 .cntr-list { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
-.cntr { font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--muted); }
-.cntr.s-in { border-color: var(--in); background: var(--in-soft); color: var(--in); }
-.cntr.s-done { border-color: #1b8a3a; background: #e3f5e8; color: #1b6b35; }
 /* 알림으로 열면 그 컨테이너를 반짝인다 */
 .cntr.flash { animation: cntr-flash 0.6s ease-in-out 6; }
 @keyframes cntr-flash { 50% { box-shadow: 0 0 0 4px var(--urgent); transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .cntr.flash { animation: none; outline: 3px solid var(--urgent); } }
-@media (prefers-color-scheme: dark) { .cntr.s-done { background: #173322; color: #7fd99a; } }
 .containers select { min-height: 36px; font-size: 14px; }
 .og-time { color: var(--text); }
 .og-section-sum { margin-left: auto; font-weight: 600; }
@@ -375,16 +377,6 @@ body:has(.detail) { overflow: hidden; }
   .og-veh.t25 { background: #45201f; color: #ff9a92; }
   .og-veh.ttr { background: #2e2045; color: #c9a8ff; }
 }
-/* 컨테이너 상태별 개수(색의 뜻을 글자로) */
-.cntr-sum { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 14.5px; font-weight: 600; }
-.cntr-sum span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; border: 1px solid currentColor; vertical-align: 1px; }
-.cntr-sum .s-plan { color: var(--muted); }
-.cntr-sum .s-in { color: var(--in); }
-.cntr-sum .s-in::before { background: var(--in-soft); }
-.cntr-sum .s-done { color: #1b8a3a; }
-.cntr-sum .s-done::before { background: #e3f5e8; }
-@media (prefers-color-scheme: dark) { .cntr-sum .s-done { color: #7fd99a; } .cntr-sum .s-done::before { background: #173322; } }
-.cntr.more { font-family: inherit; border-style: dashed; }
 /* LCL·항공 입고(컨테이너 대신 화물차) */
 .card.lcl { border-left-color: #12a594; }
 .badge.lcl { background: #dcf5f1; color: #0b6e63; }
@@ -476,26 +468,18 @@ body:has(.detail) { overflow: hidden; }
 .note-box { border-radius: 8px; }
 .card .top .bl { font-size: 16.5px; font-weight: 600; }
 
-/* 컨테이너 상태는 색보다 모양: ■ 반입 · ◧ 입고 · □ 예정 */
-.cntr, .cntr.s-in, .cntr.s-done { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 1px 0; font-weight: 600; color: var(--text); }
-.cntr::before { content: ''; width: 9px; height: 9px; box-sizing: border-box; flex-shrink: 0; }
-.cntr.s-plan { color: var(--muted); }
-.cntr.s-plan::before { border: 1px solid var(--muted); }
-.cntr.s-in::before { border: 1px solid var(--text); background: linear-gradient(90deg, var(--text) 50%, transparent 50%); }
-.cntr.s-done::before { background: var(--text); }
-.cntr.more { color: var(--muted); font-family: inherit; border: 0; }
-.cntr.more::before { display: none; }
-.cntr-sum { font-weight: 600; }
-.cntr-sum span::before { border-radius: 0; width: 9px; height: 9px; box-sizing: border-box; }
-.cntr-sum .s-done, .cntr-sum .s-in { color: var(--text); }
-.cntr-sum .s-done::before { background: var(--text); border-color: var(--text); }
-.cntr-sum .s-in::before { background: linear-gradient(90deg, var(--text) 50%, transparent 50%); border-color: var(--text); }
-.cntr-sum .s-plan::before { background: none; }
-.cntr-bar { display: flex; height: 6px; margin-top: 6px; }
-.cntr-bar .s-done { background: var(--text); }
-.cntr-bar .s-in { background: color-mix(in srgb, var(--text) 50%, var(--surface)); }
+/* 컨테이너 상태: 번호 옆에 글자와 색으로. 예정은 테두리만, 입고 파랑, 반입 초록 */
+.cntr { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.cntr.more { color: var(--muted); font-family: inherit; }
+.cntr-st { display: inline-block; padding: 2px 7px; border: 1.5px solid var(--muted); border-radius: 6px; background: var(--surface); color: var(--muted); font: 700 14px/1.35 'Pretendard Variable', system-ui, sans-serif; white-space: nowrap; }
+.cntr-st.s-in { border-color: var(--st-in); background: var(--st-in); color: var(--on-st); }
+.cntr-st.s-done { border-color: var(--st-done); background: var(--st-done); color: var(--on-st); }
+.cntr-st option { background: var(--surface); color: var(--text); }
+.cntr-sum { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 6px; }
+.cntr-bar { display: flex; height: 8px; margin-top: 6px; }
+.cntr-bar .s-done { background: var(--st-done); }
+.cntr-bar .s-in { background: var(--st-in); }
 .cntr-bar .s-plan { background: var(--line); }
-@media (prefers-color-scheme: dark) { .cntr-sum .s-done { color: var(--text); } .cntr-sum .s-done::before { background: var(--text); } }
 
 /* 출고: 번호를 크게 */
 .og-seqs { font-size: 21px; font-weight: 700; }

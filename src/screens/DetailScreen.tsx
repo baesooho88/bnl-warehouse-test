@@ -11,6 +11,7 @@ import { vehicleChips, type DispatchGroup } from '../lib/outboundGroups'
 import { destsOf, seqsOf, timesOf } from '../components/OutboundGroups'
 import { isUrgent, needsInspection } from '../lib/urgent'
 import { inspectLabel } from '../inspection/progress'
+import { statusClass } from '../components/InboundCard'
 import { useInspections } from '../inspection/useInspections'
 
 // bls: 같은 컨테이너에 실린 B/L들(혼재). 상태를 바꾸면 모두 함께 바뀐다.
@@ -233,8 +234,8 @@ function ContainerTable({ x, bls, canEdit }: { x: Inbound; bls: string[]; canEdi
               <tr key={i}>
                 <td>{i + 1}</td><td>{link ? <button className="link cntr-link" onClick={() => lookup(c.no)} aria-label={`${c.no} ${link.name}에서 조회`}>{c.no} ↗</button> : c.no}</td><td>{c.type ?? '-'}</td>
                 <td>{canEdit
-                  ? <select aria-label={`${c.no} 상태`} value={st} onChange={(e) => void change(c.no, e.target.value as ContainerStatus)}>{CONTAINER_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
-                  : st}</td>
+                  ? <select className={statusClass(st)} aria-label={`${c.no} 상태`} value={st} onChange={(e) => void change(c.no, e.target.value as ContainerStatus)}>{CONTAINER_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+                  : <span className={statusClass(st)}>{st}</span>}</td>
               </tr>
             )
           })}
