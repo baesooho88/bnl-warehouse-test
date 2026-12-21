@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process'
 
 /** 값은 명령줄이 아니라 표준 입력으로 넘긴다(다른 프로그램이 명령줄을 볼 수 있다) */
-function powershell(script: string, input: string): string {
+export function powershell(script: string, input: string, timeout = 30_000): string {
   const command = Buffer.from(`$ProgressPreference='SilentlyContinue';$ErrorActionPreference='Stop';$in=[Console]::In.ReadToEnd().Trim();${script}`, 'utf16le').toString('base64')
   return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', command],
-    { input, encoding: 'utf8', windowsHide: true, timeout: 30_000, stdio: ['pipe', 'pipe', 'ignore'] }).trim()
+    { input, encoding: 'utf8', windowsHide: true, timeout, maxBuffer: 32 << 20, stdio: ['pipe', 'pipe', 'ignore'] }).trim()
 }
 const b64 = (s: string) => Buffer.from(s).toString('base64')
 
