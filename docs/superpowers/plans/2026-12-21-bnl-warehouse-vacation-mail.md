@@ -4,7 +4,7 @@
 
 **Goal:** 아웃룩 휴가 폴더의 새 메일에서 신청·취소·변경을 읽어 앱 달력에 반영하고, 분명하지 않은 것은 윈도우 알림으로 알린다.
 
-**Architecture:** 1분마다 도는 `agent/`의 `run`에 엑셀 단계와 독립된 휴가 단계를 더한다. `outlook.ts`(읽기) → `vacationMail.ts`(순수 해석) → `vacationRun.ts`(비교·저장·기록) 순서다. 처음 켤 때는 `vacation-check`가 만든 목록 파일을 `vacation-start`가 그대로 쓴다.
+**Architecture:** 1분마다 도는 `agent/`의 `run`에 엑셀 단계와 독립된 휴가 단계를 더한다. 휴가 단계는 오전 9시와 오후 2시에만 아웃룩을 읽는다. `outlook.ts`(읽기) → `vacationMail.ts`(순수 해석) → `vacationRun.ts`(비교·저장·기록) 순서다. 처음 켤 때는 `vacation-check`가 만든 목록 파일을 `vacation-start`가 그대로 쓴다.
 
 **Tech Stack:** TypeScript, Vite SSR 번들, Vitest, supabase-js, Windows PowerShell 5.1(Outlook COM, 읽기 전용)
 
@@ -16,6 +16,7 @@
 - 저장소가 공개다. 메일 주소, 실제 이름, 메일 원문, 실제 폴더 이름을 코드·테스트·문서·커밋에 넣지 않는다. 테스트 이름은 `홍길동`, `김철수`, `이영희`만 쓴다.
 - 아웃룩은 읽기만 한다. 아웃룩을 켜지 않는다. 링크와 첨부를 열지 않는다.
 - `.env.local`과 `session.dat`의 내용을 읽거나 출력하지 않는다.
+- 아웃룩은 매일 09:00, 14:00(PC 시각)에 읽고, 끝내지 못했으면 10분마다 다시 시도한다. 그 외 시간에는 PowerShell도 띄우지 않는다.
 - 읽는 범위 60일, 아웃룩 제한 시간 20초, 응답 없음 알림은 60분 뒤 한 번.
 - `README.md`의 기존 미커밋 수정은 커밋에 섞지 않는다. push는 사용자가 요청할 때만 한다.
 
@@ -140,7 +141,8 @@ export function parseVacationMail(mail: Pick<Mail, 'subject' | 'body' | 'receive
 - Produces(`agent/vacationRun.ts`):
 ```ts
 export interface VacationState { version: 1; seen: Record<string, string>; touched: Record<string, string>
-  loginNotifiedOn?: string; downSince?: string; downNotified?: boolean; folderNotified?: boolean }
+  doneSlot?: string; triedAt?: string; loginNotifiedOn?: string; downSince?: string; downNotified?: boolean; folderNotified?: boolean }
+export function dueSlot(s: Pick<VacationState, 'doneSlot' | 'triedAt'>, now: Date): string | null
 export type Decision = 'add' | 'delete' | 'change' | 'keep' | 'ask'
 export function decide(row: Vacation | undefined, e: Entry): Decision
 export interface Calendar { fetch(dates: string[]): Promise<Vacation[]>; add(v: { date: string; name: string; type: VacationType }): Promise<'ok' | 'duplicate'>
@@ -149,10 +151,14 @@ export interface VacationDeps { dir: string; now: () => Date; read: (skip: strin
   connect: () => Promise<Calendar | 'login'>; notify: (text: string) => void; log: (text: string) => void }
 export function runVacations(deps: VacationDeps): Promise<void>
 ```
+  `dueSlot`은 지금까지 지난 가장 최근 확인 시각(`2026-12-21 09:00`)을 돌려준다. 그 시각을 이미 끝냈거나 마지막 시도 뒤 10분이 안 지났으면 null이다.
   `seen`은 메일 ID → 받은 시각, `touched`는 `날짜|이름` → 마지막으로 반영한 메일의 받은 시각.
 
 - [ ] **Step 1: 실패하는 테스트 작성** — 메모리 달력과 임시 폴더를 쓴다.
   - `decide`: 스펙 4장 표의 아홉 경우와, 같은 이름의 `일정` 줄이 있을 때 `ask`
+  - `dueSlot`: 08:59에는 어제 14:00, 09:00에는 오늘 09:00. 끝낸 시각이면 null. 실패한 뒤 9분은 null, 10분은 같은 시각. 이틀 꺼져 있었어도 가장 최근 시각 하나
+  - 09:00에 끝낸 뒤 13:59까지는 `read`를 부르지 않고, 14:00에 다시 부른다
+  - 아웃룩이 꺼져 있거나 저장에 실패하면 `doneSlot`을 남기지 않는다. 메일이 없어도 읽기에 성공했으면 남긴다
   - 기록 파일이 없으면 아웃룩을 읽지 않고 끝난다
   - 새 메일을 받은 순서대로 반영하고, 두 번째 실행에서는 아무것도 바꾸지 않는다
   - 관리자가 지운 휴가는 다음 실행에서 되살아나지 않는다
@@ -167,7 +173,7 @@ export function runVacations(deps: VacationDeps): Promise<void>
   - `deleteVacationIf`, `changeTypeIf`: `id`와 `type` 조건을 모두 보내고, 빈 결과는 `false`, 오류는 던진다
 - [ ] **Step 2: 실행** — `npx vitest run tests/agentVacationRun.test.ts tests/vacations.test.ts`. Expected: 새 테스트 FAIL.
 - [ ] **Step 3: 구현**
-  - 새 메일이 없으면 연결하지 않는다.
+  - `dueSlot`이 null이면 바로 끝낸다. 새 메일이 없으면 앱 서버에 연결하지 않는다.
   - 메일 하나를 끝낼 때마다 기록을 저장한다. 삭제·변경 알림과 로그는 성공 직후, 확인이 필요한 줄의 알림은 메일을 끝낸 뒤 한 번에 보낸다.
   - ID 없는 메일은 `seen`에 `제목|받은 시각`으로 넣어 다시 알리지 않게 한다.
   - 로그 형식: `휴가 추가 2026-12-22 홍길동 연차`. 삭제와 변경도 옛 종류까지 남긴다.
@@ -215,5 +221,5 @@ export function guarded(file: string, step: () => Promise<void>, report: (text: 
 - [ ] **Step 2: `npm run agent:vacation-check`** — 결과를 실제 메일과 한 통씩 대조한다. 잘못 읽은 메일이 하나라도 있으면 지어낸 이름으로 테스트를 더해 고치고 다시 한다. 알림으로 간 메일은 이유를 확인한다.
 - [ ] **Step 3: 개인정보 점검** — 커밋할 내용에 실제 이름, 메일 주소, 폴더 이름이 없는지 확인한다. Expected: 0건.
 - [ ] **Step 4: 사용자에게 번호 목록을 보여 주고 뺄 번호를 받는다.** 답을 받기 전에는 달력에 넣지 않는다.
-- [ ] **Step 5: `npm run agent:install` 후 `npm run agent:vacation-start -- --except <번호>`** — Expected: 고른 휴가만 달력에 있고, 다음 두 번의 실행에서 오류와 추가 변경이 없다.
+- [ ] **Step 5: `npm run agent:install` 후 `npm run agent:vacation-start -- --except <번호>`** — Expected: 고른 휴가만 달력에 있고, 바로 이어진 첫 읽기에서 오류와 추가 변경이 없고, 그 뒤 1분 실행에서는 아웃룩을 읽지 않는다.
 - [ ] **Step 6: 켠 뒤 첫 새 메일이 달력에 맞게 들어갔는지 기록으로 확인한다.**
