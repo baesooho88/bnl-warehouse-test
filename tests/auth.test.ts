@@ -86,7 +86,7 @@ describe('watchAuth / logout', () => {
 })
 
 test('adminEmail: 아이디는 회사 도메인을 붙이고, 이메일은 그대로', () => {
-  expect(adminEmail('bsooho')).toBe('bsooho@ebnl.co.kr')
-  expect(adminEmail('  bsooho ')).toBe('bsooho@ebnl.co.kr')
+  expect(adminEmail('tester')).toBe('tester' + '@ebnl.co.kr')
+  expect(adminEmail('  tester ')).toBe('tester' + '@ebnl.co.kr')
   expect(adminEmail('someone@example.com')).toBe('someone@example.com')
 })
