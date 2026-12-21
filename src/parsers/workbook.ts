@@ -11,10 +11,18 @@ export function parseWorkbook(data: ArrayBuffer | Uint8Array, fileName: string, 
   const result: ParseResult = { fileName, inbound: [], outbound: [], sheets: [] }
   let dispatch: { sheetName: string; lines: string[] } | null = null
 
-  for (const sheetName of wb.SheetNames) {
+  // 연말에 1월 시트는 내년으로 읽지만, 뒤에 12월 같은 시트가 이어지면 올해 초부터 쌓인 파일이다
+  const dateOf = (i: number) => {
+    const d = sheetBaseDate(wb.SheetNames[i], now)
+    const year = now.getFullYear()
+    if (!d || +d.slice(0, 4) <= year) return d
+    return wb.SheetNames.slice(i + 1).some((n) => (sheetBaseDate(n, now) ?? d) < d) ? `${year}${d.slice(4)}` : d
+  }
+
+  for (const [i, sheetName] of wb.SheetNames.entries()) {
     const grid = sheetToGrid(wb.Sheets[sheetName])
     const kind = detectKind(grid)
-    const baseDate = sheetBaseDate(sheetName, now)
+    const baseDate = dateOf(i)
     const skip = (message: string) => result.sheets.push({ kind, sheetName, baseDate, status: 'skipped', count: 0, message })
 
     if (!kind) {

@@ -25,14 +25,14 @@ test('받는 파일만, 하위 폴더는 빼고, 못 읽는 폴더는 null', asy
   expect(l.북항).toEqual([])
 })
 
-test('LCL은 가장 큰 연도 폴더를 읽고, 연도 폴더가 없으면 null', async () => {
+test('LCL은 최근 두 해 폴더를 읽고(내년 폴더를 미리 만들어도 올해 파일을 놓치지 않게), 연도 폴더가 없으면 null', async () => {
   const { folders } = setup()
   expect((await listFolders(folders, now)).LCL).toBeNull()
-  for (const y of [2025, 2026]) {
+  for (const y of [2025, 2026, 2027]) {
     fs.mkdirSync(path.join(folders.LCL, `자료(${y})`))
     fs.writeFileSync(path.join(folders.LCL, `자료(${y})`, `LCL 항공 보세운송현황(${y}.12.21).xlsx`), 'x')
   }
-  expect((await listFolders(folders, now)).LCL?.map((f) => f.name)).toEqual(['LCL 항공 보세운송현황(2026.12.21).xlsx'])
+  expect((await listFolders(folders, now)).LCL?.map((f) => f.name)).toEqual(['LCL 항공 보세운송현황(2027.12.21).xlsx', 'LCL 항공 보세운송현황(2026.12.21).xlsx'])
 })
 
 test('목록을 만든 뒤 바뀐 파일은 읽지 않는다', async () => {

@@ -37,7 +37,7 @@ function setup() {
     notify: (t) => { notices.push(t) }, log: (t) => { logs.push(t) },
   }
   const put = (key: keyof Listing, name: string, bytes: Uint8Array, mtime = 1) => {
-    listing[key] = [...listing[key].filter((f) => f.name !== name), { name, path: `/${name}`, mtime, size: bytes.length }]
+    listing[key] = [...listing[key].filter((f) => f.name !== name), { name, path: `/${name}`, mtime: T0 + mtime, size: bytes.length }]
     data.set(`/${name}`, bytes)
   }
   /** n분 동안 매분 실행 */
@@ -119,6 +119,38 @@ test('배차가 먼저 오면 출고 뒤에 붙고, 출고표를 다시 올려�
   await s.tick(2)
   expect(s.remote.calls.replaceDays).toBe(3)
   expect(await vehicles()).toBe('5T×1')
+})
+
+test('배차 탭이 아직 없는 편집본은 출고를 덮지 않고 기다린다', async () => {
+  const s = setup()
+  await s.tick()
+  s.put('출고', OUT, fixtureBytes('outbound'))
+  await s.tick(2)
+  s.put('배차', DISPATCH, fixtureBytes('outbound')) // 출고표를 복사만 한 상태
+  await s.tick(3)
+  expect(s.remote.calls.replaceDays).toBe(1)
+  s.put('배차', DISPATCH, dispatchBook(['당착', '1 : 5TX1']), 5)
+  await s.tick(2)
+  expect((await s.outbound()).find((o) => o.seq === 1)?.dispatch?.vehicles).toBe('5T×1')
+})
+
+test('폴더와 내용이 다른 파일은 저장하지 않는다', async () => {
+  const s = setup()
+  await s.tick()
+  s.put('출고', OUT, dispatchBook(['당착', '1 : 5TX1'])) // 출고 폴더에 배차 탭이 있는 파일
+  s.put('북항', '북항보세운송현황(2026.11.5).xlsx', fixtureBytes('sinhang'))
+  await s.tick(12)
+  expect(s.remote.calls.replaceDays).toBe(0)
+  expect(s.notices).toHaveLength(2)
+})
+
+test('연도 없는 시트의 연도는 파일이 저장된 때를 기준으로 한다', async () => {
+  const s = setup()
+  await s.tick()
+  s.skip(200 * 24 * 60) // 2027년 5월: 오래된 파일이 폴더로 돌아옴
+  s.put('출고', OUT, fixtureBytes('outbound'))
+  await s.tick(2)
+  expect((await s.outbound()).length).toBeGreaterThan(0)
 })
 
 test('읽는 도중 바뀐 파일은 미룬다', async () => {

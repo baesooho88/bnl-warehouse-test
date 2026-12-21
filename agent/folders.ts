@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import type { FileInfo, Listing } from './plan'
-import { fileDate, FOLDERS, latestYearDir, type FolderKey } from './rules'
+import { fileDate, FOLDERS, latestYearDirs, type FolderKey } from './rules'
 
 export type Folders = Record<FolderKey, string>
 
@@ -14,18 +14,21 @@ export function readFolders(dir: string): Folders {
 }
 
 async function listOne(key: FolderKey, folder: string, now: Date): Promise<FileInfo[]> {
-  let dir = folder
+  let dirs = [folder]
   if (key === 'LCL') { // 해마다 새 폴더를 만든다: '…(2026)'
-    const year = latestYearDir((await readdir(folder, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name))
-    if (!year) throw new Error('연도 폴더가 없음')
-    dir = path.join(folder, year)
+    const years = latestYearDirs((await readdir(folder, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name))
+    if (!years.length) throw new Error('연도 폴더가 없음')
+    dirs = years.map((y) => path.join(folder, y))
   }
-  const names = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isFile() && fileDate(key, e.name, now)).map((e) => e.name)
-  return Promise.all(names.map(async (name) => {
-    const p = path.join(dir, name)
-    const s = await stat(p)
-    return { name, path: p, mtime: s.mtimeMs, size: s.size }
+  const lists = await Promise.all(dirs.map(async (dir) => {
+    const names = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isFile() && fileDate(key, e.name, now)).map((e) => e.name)
+    return Promise.all(names.map(async (name) => {
+      const p = path.join(dir, name)
+      const s = await stat(p)
+      return { name, path: p, mtime: s.mtimeMs, size: s.size }
+    }))
   }))
+  return lists.flat()
 }
 
 /** 하나라도 읽지 못한 폴더는 통째로 null: 일부만 보고 '지워졌다'고 여기지 않게 */

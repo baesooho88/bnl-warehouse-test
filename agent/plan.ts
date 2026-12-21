@@ -48,7 +48,7 @@ export function plan(prev: State, listing: Listing, now: Date): { state: State; 
     delete state.down[key]
 
     const known = list.flatMap((file): Job[] => {
-      const date = fileDate(key, file.name, now)
+      const date = fileDate(key, file.name, new Date(file.mtime))
       return date ? [{ key, file, date }] : []
     })
     const old = state.folders[key]
@@ -73,9 +73,13 @@ export function plan(prev: State, listing: Listing, now: Date): { state: State; 
       files[file.path] = was
       if (was.status === 'settled') continue
       if (date > limit) {
-        was.status = 'settled'
-        notices.push(`${file.name}: 파일 이름의 날짜가 너무 멀어 올리지 않았어요`)
-      } else if (LATEST_ONLY.has(key) && old.applied && compare(order(job), old.applied) <= 0) {
+        // 대기로 둔다: 연휴 전에 미리 만든 파일이면 날짜가 가까워졌을 때 올라간다
+        if (!was.notified) notices.push(`${file.name}: 파일 이름의 날짜가 너무 멀어 올리지 않았어요`)
+        was.notified = true
+        continue
+      }
+      if (was.status === 'pending') delete was.notified
+      if (LATEST_ONLY.has(key) && old.applied && compare(order(job), old.applied) <= 0) {
         was.status = 'settled'
       } else if (isDue(was, t)) ready.push(job)
     }

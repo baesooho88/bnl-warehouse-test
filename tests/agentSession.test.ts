@@ -23,20 +23,38 @@ test('로그인 상태는 암호화해 저장하고 그대로 읽는다', () => 
 test('풀 수 없는 파일은 로그인 안 된 것으로 본다', () => {
   const p = file()
   fs.writeFileSync(p, 'x')
-  expect(fileStorage(p, { protect: flip, unprotect: () => { throw new Error('다른 계정') } }).getItem('k')).toBeNull()
+  expect(fileStorage(p, { protect: flip, unprotect: () => { throw Object.assign(new Error('다른 계정'), { status: 1 }) } }).getItem('k')).toBeNull()
   expect(fileStorage(p, crypto).getItem('k')).toBeNull()
 })
 
+test('암호를 푸는 프로그램이 잠깐 실패하면 로그아웃으로 보지 않는다', () => {
+  const p = file()
+  fileStorage(p, crypto).setItem('k', 'v')
+  expect(() => fileStorage(p, { protect: flip, unprotect: () => { throw Object.assign(new Error('시간 초과'), { status: null }) } })).toThrow('시간 초과')
+})
+
+test('한 번 읽은 로그인 상태는 다시 풀지 않는다', () => {
+  const p = file()
+  fileStorage(p, crypto).setItem('k', 'v')
+  let n = 0
+  const s = fileStorage(p, { protect: flip, unprotect: (x) => { n++; return flip(x) } })
+  s.getItem('k'); s.getItem('k'); s.setItem('k', 'w')
+  expect([s.getItem('k'), n]).toEqual(['w', 1])
+})
+
 const client = (session: unknown, error: unknown = null) => ({ auth: { getSession: async () => ({ data: { session }, error }) } }) as unknown as SupabaseClient
-const as = (role: string) => ({ user: { app_metadata: { role } } })
+const as = (role: string) => ({ access_token: 'T', user: { app_metadata: { role } } })
 
 test('관리자 세션만 연결한다', async () => {
-  expect(await connect(client(null))).toBe('login')
-  expect(await connect(client(as('staff')))).toBe('login')
-  expect(await connect(client(null, new AuthApiError('만료', 400, 'refresh_token_not_found')))).toBe('login')
-  expect(await connect(client(as('admin')))).toMatchObject({ remote: expect.any(Object) })
+  const tokens: string[] = []
+  const open = (t: string) => { tokens.push(t); return client(null) }
+  expect(await connect(client(null), open)).toBe('login')
+  expect(await connect(client(as('staff')), open)).toBe('login')
+  expect(await connect(client(null, new AuthApiError('만료', 400, 'refresh_token_not_found')), open)).toBe('login')
+  expect(await connect(client(as('admin')), open)).toMatchObject({ remote: expect.any(Object) })
+  expect(tokens).toEqual(['T'])
 })
 
 test('인터넷 문제는 로그인 문제로 보지 않는다', async () => {
-  await expect(connect(client(null, new AuthRetryableFetchError('fetch failed', 0)))).rejects.toThrow('fetch failed')
+  await expect(connect(client(null, new AuthRetryableFetchError('fetch failed', 0)), () => client(null))).rejects.toThrow('fetch failed')
 })

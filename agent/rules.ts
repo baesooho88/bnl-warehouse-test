@@ -21,17 +21,17 @@ const NAMES: Record<FolderKey, RegExp> = {
   재고: short('\\.XLSX$'),
 }
 
-/** 받는 파일이면 이름의 날짜, 아니면 null(엑셀 임시 파일 '~$…', 다른 문서) */
-export function fileDate(key: FolderKey, name: string, now: Date): string | null {
+/** 받는 파일이면 이름의 날짜, 아니면 null(엑셀 임시 파일 '~$…', 다른 문서). saved = 파일이 저장된 때: 연도 없는 이름의 연도를 정한다. */
+export function fileDate(key: FolderKey, name: string, saved: Date): string | null {
   const m = name.normalize('NFC').replace(/\s+/g, '').toUpperCase().match(NAMES[key])
   if (!m) return null
   const [year, month, day] = m.length === 4 ? [m[1], +m[2], +m[3]] : [null, +m[1], +m[2]]
   if (month < 1 || month > 12 || day < 1 || day > 31) return null
-  return year ? `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` : nameDate(month, day, now)
+  return year ? `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` : nameDate(month, day, saved)
 }
 
-/** '…(2025)', '…(2026)' 폴더 중 가장 큰 해 */
-export function latestYearDir(names: string[]): string | null {
+/** '…(2025)', '…(2026)' 폴더 중 최근 두 해: 내년 폴더를 미리 만들어도 올해 파일을 놓치지 않는다 */
+export function latestYearDirs(names: string[]): string[] {
   const year = (n: string) => +(n.match(/\((\d{4})\)\s*$/)?.[1] ?? 0)
-  return names.filter(year).sort((a, b) => year(b) - year(a))[0] ?? null
+  return names.filter(year).sort((a, b) => year(b) - year(a)).slice(0, 2)
 }

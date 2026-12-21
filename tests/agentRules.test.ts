@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { fileDate, latestYearDir } from '../agent/rules'
+import { fileDate, latestYearDirs } from '../agent/rules'
 
 const now = new Date(2026, 11, 21)
 
@@ -25,7 +25,7 @@ test.each([
 
 test('연말에 만든 1.4 파일은 내년', () => expect(fileDate('재고', '1.4.xlsx', new Date(2026, 11, 31))).toBe('2027-01-04'))
 
-test('연도 폴더는 가장 큰 해', () => {
-  expect(latestYearDir(['자료(2025)', '자료(2026)', '자료(2020)', '기타'])).toBe('자료(2026)')
-  expect(latestYearDir(['기타'])).toBeNull()
+test('연도 폴더는 최근 두 해', () => {
+  expect(latestYearDirs(['자료(2025)', '자료(2026)', '자료(2020)', '기타'])).toEqual(['자료(2026)', '자료(2025)'])
+  expect(latestYearDirs(['기타'])).toEqual([])
 })

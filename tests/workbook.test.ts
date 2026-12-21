@@ -114,3 +114,13 @@ test("검수 칸의 '대기' 원문은 raw에 남아 검사필요로 이어진�
   const [o] = parseWorkbook(toBytes(wb), 'x.xlsx', now).outbound
   expect(needsInspection(o)).toBe(true)
 })
+
+test('연말: 뒤에 다른 달 시트가 이어지는 1월 시트는 올해, 맨 뒤의 1월 시트는 내년', () => {
+  const dates = (names: string[]) => {
+    const wb = XLSX.utils.book_new()
+    for (const n of names) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['x']]), n)
+    return parseWorkbook(new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })), 'a.xlsx', new Date(2026, 11, 31)).sheets.map((s) => s.baseDate)
+  }
+  expect(dates(['1.5', '1.6', '12.7'])).toEqual(['2026-01-05', '2026-01-06', '2026-12-07'])
+  expect(dates(['12.30', '12.31', '1.4', '1.5'])).toEqual(['2026-12-30', '2026-12-31', '2027-01-04', '2027-01-05'])
+})

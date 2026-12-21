@@ -84,11 +84,11 @@ async function check() {
   for (const key of FOLDERS) {
     const files = listing[key]
     if (!files) { bad = true; console.log(`${key}: ❌ 폴더에 접근하지 못함`); continue }
-    const latest = files.map((f) => ({ f, date: fileDate(key, f.name, now)! })).sort((a, b) => a.date.localeCompare(b.date) || a.f.mtime - b.f.mtime).at(-1)
+    const latest = files.map((f) => ({ f, date: fileDate(key, f.name, new Date(f.mtime))! })).sort((a, b) => a.date.localeCompare(b.date) || a.f.mtime - b.f.mtime).at(-1)
     if (!latest) { bad = true; console.log(`${key}: ❌ 받는 이름의 파일이 없음`); continue }
     const data = await readStable(latest.f)
     if (!data) { bad = true; console.log(`${key}: ${latest.f.name} 저장 중`); continue }
-    const lines = await uploadFiles([{ name: latest.f.name, data }], { online: true, repo, now, setFileName: () => {}, saveRi: async () => {}, saveStock: async () => {} })
+    const lines = await uploadFiles([{ name: latest.f.name, data }], { online: true, repo, now: new Date(latest.f.mtime), setFileName: () => {}, saveRi: async () => {}, saveStock: async () => {} })
     bad ||= lines.some((l) => l.level === 'error')
     const warnings = lines.filter((l) => l.level === 'warn').length
     console.log(`${key} (${files.length}개 중 최신): ${lines.filter((l) => l.level !== 'warn').map((l) => l.text).join(' / ')}${warnings ? ` · 경고 ${warnings}개` : ''}`)

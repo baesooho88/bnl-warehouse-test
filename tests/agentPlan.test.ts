@@ -5,7 +5,9 @@ import { FOLDERS, type FolderKey } from '../agent/rules'
 const T0 = new Date(2026, 11, 21, 9).getTime()
 const MIN = 60_000
 const at = (min: number) => new Date(T0 + min * MIN)
-const f = (name: string, mtime = 1, size = 10): FileInfo => ({ name, path: `/${name}`, mtime, size })
+// 저장 시각은 어제부터 센다(연도 없는 이름의 연도를 저장 시각으로 정한다)
+const SAVED = T0 - 1440 * MIN
+const f = (name: string, mtime = 1, size = 10): FileInfo => ({ name, path: `/${name}`, mtime: SAVED + mtime, size })
 const list = (x: Partial<Listing>): Listing => ({ ...(Object.fromEntries(FOLDERS.map((k) => [k, []])) as unknown as Listing), ...x })
 const sin = (d: string, mtime = 1, rev = '') => f(`신항보세운송현황(2026.12.${d})${rev}.xlsx`, mtime)
 const ok = [{ level: 'ok' as const, text: '✅' }]
@@ -100,6 +102,21 @@ describe('최신만 / 날짜마다', () => {
     expect(r.jobs).toEqual(['RI 준비자재(2027.1.4).xlsx'])
     expect(r.notices).toHaveLength(1)
     expect(a.run(3, l)).toMatchObject({ jobs: [], notices: [] })
+  })
+  test('멀었던 날짜가 가까워지면 올린다', () => {
+    const a = agent()
+    const l = { RI: [f('RI 준비자재(2027.1.5).xlsx')] }
+    a.run(1, l)
+    expect(a.run(2, l)).toMatchObject({ jobs: [], notices: [expect.any(String)] })
+    expect(a.run(1441, l).jobs).toEqual([l.RI[0].name])
+  })
+  test('지난 1월에 저장된 1.4 파일은 내년이 아니라 올해 파일이다', () => {
+    const old = { ...f('1.4.xlsx'), mtime: new Date(2026, 0, 4, 17).getTime() }
+    const a = agent({ 재고: [old, f('12.18.xlsx')] })
+    expect(a.state().folders.재고?.applied?.date).toBe('2026-12-18')
+    const l = { 재고: [old, f('12.18.xlsx'), f('12.21.xlsx', 5)] }
+    a.run(1, l)
+    expect(a.run(2, l).jobs).toEqual(['12.21.xlsx'])
   })
   test('처음부터 있던 먼 미래 파일이 최신 기준이 되지 않는다', () => {
     const typo = f('신항보세운송현황(2027.12.21).xlsx')

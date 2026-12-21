@@ -1,11 +1,14 @@
 import { daysBetween, todayIso } from '../src/lib/dates'
+import type { Kind } from '../src/domain/types'
 import type { ImportLine } from '../src/lib/importFiles'
 import { uploadFiles } from '../src/lib/upload'
 import type { RiItem } from '../src/parsers/ri'
+import { parseWorkbook } from '../src/parsers/workbook'
 import type { StockItem } from '../src/parsers/stock'
 import type { Remote } from '../src/storage/cloud/remote'
 import type { UploadRepository } from '../src/storage/repository'
-import { plan, settle, type FileInfo, type Listing } from './plan'
+import { plan, settle, type FileInfo, type Job, type Listing } from './plan'
+import type { FolderKey } from './rules'
 import { loadState, saveState } from './state'
 
 /** 휴대폰 사본 없이 서버에서 바로 읽는 저장소. 업로드는 배차를 붙일 때 출고만 읽는다. */
@@ -38,6 +41,26 @@ export type RunDeps = {
 
 const failed = (name: string, e: unknown): ImportLine[] => [{ level: 'error', text: `❌ ${name}: ${e instanceof Error ? e.message : String(e)}` }]
 
+const KIND: Partial<Record<FolderKey, Kind>> = { 북항: '입고-북항', 신항: '입고-신항', LCL: '입고-LCL', 출고: '출고', 배차: '출고' }
+
+/** 앱의 올리기는 내용만 보고 종류를 정한다. 자동으로 올릴 때는 폴더와 내용이 맞는 것만 저장한다. */
+async function upload({ key, file }: Job, data: ArrayBuffer, c: Connection): Promise<ImportLine[]> {
+  const saved = new Date(file.mtime) // 연도 없는 날짜의 기준: 오래된 파일을 올해·내년 것으로 읽지 않게
+  if (key === '출고' || key === '배차') {
+    // 배차 탭을 넣기 전의 편집본은 앱이 출고표로 읽어 저장된 출고를 덮는다
+    const hasDispatch = !!parseWorkbook(new Uint8Array(data), file.name, saved).dispatchLines
+    if (hasDispatch !== (key === '배차')) throw new Error(hasDispatch ? '출고 폴더의 파일에 배차 탭이 있어요' : '배차 탭이 아직 없어요')
+  }
+  const wrong = (): never => { throw new Error(`${key} 폴더에 다른 종류의 파일이 있어요`) }
+  const { repo, setFileName } = createRemoteRepo(c.remote)
+  return uploadFiles([{ name: file.name, data }], {
+    online: true, now: saved, setFileName,
+    repo: { ...repo, replaceDays: async (kind, ...rest) => (kind === KIND[key] ? repo.replaceDays(kind, ...rest) : wrong()) },
+    saveRi: async (...x) => (key === 'RI' ? c.saveRi(...x) : wrong()),
+    saveStock: async (...x) => (key === '재고' ? c.saveStock(...x) : wrong()),
+  })
+}
+
 /** 폴더를 한 번 살펴 새 파일과 바뀐 파일을 올린다. 작업 스케줄러가 1분마다 부른다. */
 export async function runOnce(deps: RunDeps): Promise<void> {
   const before = loadState(deps.dir)
@@ -65,9 +88,7 @@ export async function runOnce(deps: RunDeps): Promise<void> {
       if (!connection) throw offline
       const data = await deps.read(job.file)
       if (!data) { deps.log(`${job.key} ${job.file.name} 저장 중이라 미룸`); continue }
-      lines = await uploadFiles([{ name: job.file.name, data }], {
-        online: true, now: deps.now(), ...createRemoteRepo(connection.remote), saveRi: connection.saveRi, saveStock: connection.saveStock,
-      })
+      lines = await upload(job, data, connection)
     } catch (e) {
       lines = failed(job.file.name, e)
     }
