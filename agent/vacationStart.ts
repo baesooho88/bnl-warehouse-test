@@ -15,7 +15,7 @@ export interface Preview {
 }
 
 /** 지금까지의 메일을 받은 순서대로 모두 반영했을 때, 오늘 이후 달력에 없는 휴가를 찾는다. 아무것도 저장하지 않는다. */
-export function preview(mails: Mail[], calendar: Vacation[], now: Date): { preview: Preview; clear: number; unclear: { subject: string; lines: string[] }[]; differs: string[] } {
+export function preview(mails: Mail[], calendar: Vacation[], now: Date, people: Set<string>): { preview: Preview; clear: number; unclear: { subject: string; lines: string[] }[]; differs: string[] } {
   const seen: Record<string, string> = {}
   const touched: Record<string, string> = {}
   const unclear: { subject: string; lines: string[] }[] = []
@@ -23,7 +23,7 @@ export function preview(mails: Mail[], calendar: Vacation[], now: Date): { previ
   let clear = 0
   for (const m of [...mails].sort((a, b) => a.received.localeCompare(b.received))) {
     seen[mailKey(m)] = m.received
-    const r = m.id ? parseVacationMail(m) : { entries: [], unclear: ['고유 번호가 없는 메일'] }
+    const r = m.id ? parseVacationMail(m, people) : { entries: [], unclear: ['고유 번호가 없는 메일'] }
     const lines = [...r.unclear]
     for (const e of r.entries) {
       const key = `${e.date}|${e.name}`

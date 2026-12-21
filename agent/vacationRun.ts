@@ -18,9 +18,13 @@ export interface VacationState {
   downSince?: string
   downNotified?: boolean
   folderNotified?: boolean
+  /** 달력에 보냈지만 답을 받지 못했을 수 있는 일. 다음 실행에서 이미 되어 있으면 이대로 기록하고 알린다. */
+  pending?: { key: string; log: string; notice?: string }
 }
 
 export interface Calendar {
+  /** 달력에 이미 있는 이름 */
+  people(): Promise<string[]>
   fetch(dates: string[]): Promise<Vacation[]>
   add(v: { date: string; name: string; type: VacationType }): Promise<'ok' | 'duplicate'>
   /** 읽었을 때와 달라졌으면 false */
@@ -121,13 +125,14 @@ export async function runVacations(deps: VacationDeps): Promise<void> {
         state.loginNotifiedOn = today
         return save()
       }
+      const people = new Set(await calendar.people())
       for (const m of mails) {
-        const ask = m.id ? await applyMail(m, calendar, state, deps, save) : ['고유 번호가 없는 메일이라 반영하지 않았어요']
+        const ask = m.id ? await applyMail(m, people, calendar, state, deps, save) : ['고유 번호가 없는 메일이라 반영하지 않았어요']
+        // 알림이 뜨지 못해도 찾을 수 있게 먼저 적는다
+        if (ask.length) deps.log(`휴가 메일 확인 필요 ${ask.length}줄: ${m.subject} (${m.received} 받음)`)
         state.seen[mailKey(m)] = m.received
         save()
-        if (!ask.length) continue
-        deps.log(`휴가 메일 확인 필요 ${ask.length}건`)
-        deps.notify(`휴가 메일을 확인해 주세요: ${m.subject}\n${ask.join('\n')}`)
+        if (ask.length) deps.notify(`휴가 메일을 확인해 주세요: ${m.subject}\n${ask.slice(0, 3).join('\n')}${ask.length > 3 ? `\n외 ${ask.length - 3}줄` : ''}`)
       }
     } catch (e) {
       return down('달력에 저장하지 못함', e)
@@ -140,8 +145,8 @@ export async function runVacations(deps: VacationDeps): Promise<void> {
 }
 
 /** 분명한 줄을 달력에 반영하고, 사람이 볼 줄을 돌려준다 */
-async function applyMail(m: Mail, calendar: Calendar, state: VacationState, deps: VacationDeps, save: () => void): Promise<string[]> {
-  const { entries, unclear: ask } = parseVacationMail(m)
+async function applyMail(m: Mail, people: Set<string>, calendar: Calendar, state: VacationState, deps: VacationDeps, save: () => void): Promise<string[]> {
+  const { entries, unclear: ask } = parseVacationMail(m, people)
   const rows = entries.length ? await calendar.fetch([...new Set(entries.map((e) => e.date))]) : []
   for (const e of entries) {
     const key = `${e.date}|${e.name}`
@@ -150,24 +155,27 @@ async function applyMail(m: Mail, calendar: Calendar, state: VacationState, deps
       continue
     }
     const row = rows.find((r) => r.date === e.date && r.name === e.name)
-    let what = decide(row, e)
-    if (what === 'add' && e.op === 'apply') {
-      if (await calendar.add({ date: e.date, name: e.name, type: e.type }) === 'ok') deps.log(`휴가 추가 ${e.date} ${e.name} ${e.type}`)
-      else what = 'ask'
-    } else if (what === 'delete') {
-      if (await calendar.remove(row!)) {
-        deps.log(`휴가 삭제 ${e.date} ${e.name} ${row!.type}`)
-        deps.notify(`휴가를 달력에서 지웠어요: ${say(e)}`)
-      } else what = 'ask'
-    } else if (what === 'change' && e.op === 'change') {
-      if (await calendar.change(row!, e.to)) {
-        deps.log(`휴가 변경 ${e.date} ${e.name} ${e.from} → ${e.to}`)
-        deps.notify(`휴가 종류를 바꿨어요: ${say(e)}`)
-      } else what = 'ask'
+    const what = decide(row, e)
+    let done = what === 'keep'
+    if (what !== 'keep' && what !== 'ask') {
+      const about = `${e.date} ${e.name}`
+      state.pending = e.op === 'change' ? { key, log: `휴가 변경 ${about} ${e.from} → ${e.to}`, notice: `휴가 종류를 바꿨어요: ${say(e)}` }
+        : e.op === 'cancel' ? { key, log: `휴가 삭제 ${about} ${e.type}`, notice: `휴가를 달력에서 지웠어요: ${say(e)}` }
+          : { key, log: `휴가 추가 ${about} ${e.type}` }
+      save()
+      done = e.op === 'change' ? await calendar.change(row!, e.to)
+        : e.op === 'cancel' ? await calendar.remove(row!)
+          : await calendar.add({ date: e.date, name: e.name, type: e.type }) === 'ok'
     }
-    if (what === 'ask') {
+    const sent = state.pending?.key === key ? state.pending : undefined
+    if (sent) delete state.pending
+    if (!done) {
       ask.push(`${say(e)}: ${row ? `달력에는 ${row.type}` : e.op === 'change' ? '달력에 없음' : '그 사이 달력이 바뀜'}`)
       continue
+    }
+    if (sent) {
+      deps.log(sent.log)
+      if (sent.notice) deps.notify(sent.notice)
     }
     state.touched[key] = m.received
     save()

@@ -49,6 +49,7 @@ function setup(rows: Vacation[] = [], started = true) {
   const calls = { read: 0, connect: 0 }
   let failAdd = 0
   const calendar: Calendar = {
+    people: async () => ['홍길동'],
     fetch: async (dates) => rows.filter((r) => dates.includes(r.date)).map((r) => ({ ...r })),
     add: async (v) => {
       if (failAdd > 0) { failAdd--; throw new Error('fetch failed') }
@@ -261,4 +262,27 @@ test('기록이 깨지면 던지고 덮어쓰지 않는다', async () => {
   await expect(s.run(at(21, 9))).rejects.toThrow('vacation-state.json')
   expect(fs.readFileSync(s.file, 'utf8')).toBe('{깨짐')
   expect(s.calls.read).toBe(0)
+})
+
+test('서버에서는 지워졌는데 답을 못 받아도, 다음 실행에서 알리고 기록한다', async () => {
+  const s = setup([row(D, '연차'), row('2026-12-23', '연차', '홍길동', 2)])
+  const { remove, change: edit } = s.calendar
+  s.calendar.remove = async (v) => { await remove(v); s.calendar.remove = remove; throw new Error('fetch failed') }
+  s.calendar.change = async (v, to) => { await edit(v, to); s.calendar.change = edit; throw new Error('fetch failed') }
+  s.mail('a', '12/22 연차 취소\n12/23 연차 > 오전반차 변경')
+  await s.run(at(21, 9))
+  await s.run(at(21, 9, 10))
+  await s.run(at(21, 9, 20))
+  expect(s.list()).toEqual(['2026-12-23 홍길동 오전반차'])
+  expect(s.notices).toHaveLength(2)
+  expect(s.logs.filter((l) => /^휴가 (삭제|변경)/.test(l))).toHaveLength(2)
+  expect(s.state().pending).toBeUndefined()
+})
+test('확인할 메일은 알림이 실패해도 찾을 수 있게 제목을 기록하고, 줄이 많으면 몇 줄 더 있는지 알린다', async () => {
+  const s = setup()
+  s.mail('a', '12/22 반차\n12/23 반차\n12/24 반차\n12/28 반차\n12/29 반차')
+  await s.run(at(21, 9))
+  expect(s.logs.join()).toContain(T)
+  expect(s.logs.join()).not.toContain('12/22 반차')
+  expect(s.notices[0]).toContain('외 2줄')
 })

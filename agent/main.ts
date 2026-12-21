@@ -8,7 +8,7 @@ import { addDays, todayIso } from '../src/lib/dates'
 import { uploadFiles } from '../src/lib/upload'
 import type { Outbound } from '../src/domain/types'
 import type { UploadRepository } from '../src/storage/repository'
-import { addVacation, changeTypeIf, deleteVacationIf, fetchDates } from '../src/vacation/vacations'
+import { addVacation, changeTypeIf, deleteVacationIf, fetchDates, recentNames } from '../src/vacation/vacations'
 import { listFolders, readFolders, readStable } from './folders'
 import { readMails } from './outlook'
 import { fileDate, FOLDERS } from './rules'
@@ -44,6 +44,7 @@ async function openCalendar(): Promise<Calendar | 'login'> {
   const c = await connect(openClient(DIR, crypto))
   if (c === 'login') return c
   return {
+    people: () => recentNames(c.db),
     fetch: (dates) => fetchDates(c.db, dates),
     add: (v) => addVacation(c.db, v),
     remove: (v) => deleteVacationIf(c.db, v),
@@ -78,8 +79,9 @@ async function vacationCheck() {
   const calendar = await openCalendar()
   if (calendar === 'login') throw new Error('먼저 로그인해 주세요 (npm run agent:login)')
   const now = new Date()
-  const dates = [...new Set(box.mails.flatMap((m) => parseVacationMail(m).entries.map((e) => e.date)))].filter((d) => d >= todayIso(now))
-  const r = preview(box.mails, dates.length ? await calendar.fetch(dates) : [], now)
+  const people = new Set(await calendar.people())
+  const dates = [...new Set(box.mails.flatMap((m) => parseVacationMail(m, people).entries.map((e) => e.date)))].filter((d) => d >= todayIso(now))
+  const r = preview(box.mails, dates.length ? await calendar.fetch(dates) : [], now, people)
   console.log(`메일 ${box.mails.length}통: 자동 처리 ${r.clear}통, 확인 필요 ${r.unclear.length}통`)
   for (const u of r.unclear) console.log(`- ${u.subject}\n    ${u.lines.join('\n    ')}`)
   if (r.differs.length) console.log(`\n달력과 다른 휴가(바꾸지 않아요)\n${r.differs.join('\n')}`)
