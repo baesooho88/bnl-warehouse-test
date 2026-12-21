@@ -43,3 +43,28 @@ npx supabase functions deploy staff-login staff-accounts notify holidays --use-a
 ## 점검
 
 `scripts/verify-cloud.mjs` — 권한·PIN·업로드 롤백·실시간·알림 권한을 원격 프로젝트에 대해 확인한다(사용법은 스크립트 머리말).
+
+## 엑셀 자동 업로드 (사무실 PC)
+
+사무실 윈도우 PC가 공유 폴더 7개를 1분마다 살펴 새로 생기거나 다시 저장된 엑셀을 앱에 올린다. 그 PC에 로그인되어 있고 회사 네트워크와 인터넷이 연결돼 있을 때만 동작한다. 여러 PC에 설치하지 않는다.
+
+| 할 일 | 명령(저장소 폴더에서) |
+|---|---|
+| 처음 설치 | `npm run agent:install` → 안내된 `folders.json`에 실제 경로 적기 → `npm run agent:login` → 다시 `npm run agent:install` |
+| 올리지 않고 폴더 점검 | `npm run agent:check` |
+| 관리자 다시 로그인 | `npm run agent:login` |
+| 끄기 | `npm run agent:uninstall` |
+| 코드가 바뀐 뒤 적용 | `git pull` → `npm ci` → `npm run agent:install` |
+
+- 설정·기록·로그는 사용자 폴더의 `.bnl-warehouse-agent`에 있다. `folders.json`에는 회사 경로가 있으므로 저장소에 올리지 않는다.
+- 처음 켤 때 이미 있던 파일은 올리지 않는다. 필요하면 앱의 **올리기** 탭으로 올린다.
+- 파일 이름 규칙은 `agent/rules.ts`. 이름이 다르면 알림 없이 건너뛴다.
+
+| 알림 | 할 일 |
+|---|---|
+| 다시 로그인해 주세요 | `npm run agent:login`. 밀린 파일은 저절로 올라간다 |
+| 폴더에 30분 넘게 접근하지 못했어요 | 회사 네트워크 연결 확인. 폴더를 옮겼으면 `folders.json` 수정 |
+| ❌ 파일 이름: … | 10분 동안 실패함. 파일을 고쳐 다시 저장하거나 올리기 탭 사용 |
+| ⚠️ … | 올라갔지만 읽지 못한 부분이 있음. 엑셀의 그 줄 확인 |
+| 파일 이름의 날짜가 너무 멀어 | 파일 이름의 날짜를 고친다 |
+| 기록 파일(state.json)을 읽지 못했어요 | `state.json`을 지우면 지금 있는 파일을 기준으로 다시 시작한다. 그사이 바뀐 파일은 올리기 탭으로 올린다 |
