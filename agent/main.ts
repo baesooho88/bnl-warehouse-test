@@ -51,10 +51,11 @@ async function run() {
 
 async function login() {
   const ask = async (label: string, hidden: boolean) => {
-    process.stdout.write(label)
+    // 보이는 입력은 readline이 줄을 다시 그리므로 안내도 readline에 맡긴다(직접 쓰면 지워진다)
+    if (hidden) process.stdout.write(label)
     const output = hidden ? new Writable({ write: (_c, _e, done) => done() }) : process.stdout
     const rl = readline.createInterface({ input: process.stdin, output, terminal: true })
-    const answer = await rl.question('')
+    const answer = await rl.question(hidden ? '' : label)
     rl.close()
     if (hidden) process.stdout.write('\n')
     return answer
