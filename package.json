@@ -9,7 +9,10 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "fixtures": "node scripts/make-fixtures.mjs"
+    "fixtures": "node scripts/make-fixtures.mjs",
+    "agent:build": "vite build --config vite.agent.config.ts",
+    "agent:login": "node dist-ssr/agent.mjs login",
+    "agent:check": "node dist-ssr/agent.mjs check"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

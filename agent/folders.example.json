@@ -1,0 +1,9 @@
+{
+  "북항": "\\\\server\\share\\북항",
+  "신항": "\\\\server\\share\\신항",
+  "LCL": "\\\\server\\share\\LCL(연도 폴더들이 들어 있는 상위 폴더)",
+  "출고": "\\\\server\\share\\출하요청서",
+  "배차": "\\\\server\\share\\배차표",
+  "RI": "\\\\server\\share\\RI",
+  "재고": "\\\\server\\share\\재고"
+}
