@@ -21,3 +21,6 @@ export interface Repository {
   latestDate(): Promise<string | null>
   clearAll(): Promise<void>
 }
+
+/** 엑셀 업로드가 쓰는 부분만(PC 자동 업로드는 휴대폰 사본이 없다) */
+export type UploadRepository = Pick<Repository, 'getRange' | 'replaceDays'>

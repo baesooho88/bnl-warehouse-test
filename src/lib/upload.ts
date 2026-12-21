@@ -1,6 +1,6 @@
 import { parseRiWorkbook, type RiItem } from '../parsers/ri'
 import { parseStockWorkbook, type StockItem } from '../parsers/stock'
-import type { Repository } from '../storage/repository'
+import type { UploadRepository } from '../storage/repository'
 import { formatMD } from './dates'
 import { importFiles, type ImportLine } from './importFiles'
 
@@ -21,7 +21,7 @@ export const uploading = { now: false }
 
 type UploadFile = { name: string; data: ArrayBuffer }
 type UploadDeps = {
-  online: boolean; repo: Repository; now: Date; setFileName: (name: string) => void
+  online: boolean; repo: UploadRepository; now: Date; setFileName: (name: string) => void
   saveRi: (date: string, items: RiItem[]) => Promise<void>
   saveStock: (date: string, items: StockItem[]) => Promise<void>
 }

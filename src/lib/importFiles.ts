@@ -1,6 +1,6 @@
 import { KINDS, type Outbound, type ParseResult } from '../domain/types'
 import { attachDispatch, parseWorkbook } from '../parsers/workbook'
-import type { Repository } from '../storage/repository'
+import type { UploadRepository } from '../storage/repository'
 import { formatMD } from './dates'
 
 export type ImportLine = { level: 'ok' | 'warn' | 'error'; text: string }
@@ -11,7 +11,7 @@ export type Updated = { type: '입고' | '출고' | '배차'; date: string }
  * 배차는 파일의 가장 최근 날짜에만 붙는다. 같이 들어온 전날 시트가 저장된 배차를 지우지 않도록,
  * 배차 없이 들어온 날은 저장돼 있던 배차를 순번으로 이어 붙인다.
  */
-async function keepDispatch(repo: Repository, dates: string[], outbound: Outbound[]) {
+async function keepDispatch(repo: UploadRepository, dates: string[], outbound: Outbound[]) {
   const bare = dates.filter((d) => !outbound.some((o) => o.baseDate === d && o.dispatch))
   if (!bare.length) return
   const old = (await repo.getRange(bare[0], bare[bare.length - 1])).outbound.filter((o) => o.dispatch)
@@ -25,7 +25,7 @@ async function keepDispatch(repo: Repository, dates: string[], outbound: Outboun
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** 배차 파일: 파일의 가장 최근 출고 날짜에 저장된 출고를 불러와 배차만 다시 붙여 저장한다 */
-async function applyDispatch(repo: Repository, name: string, parsed: ParseResult, sheet: { sheetName: string; lines: string[] }): Promise<ImportLine[]> {
+async function applyDispatch(repo: UploadRepository, name: string, parsed: ParseResult, sheet: { sheetName: string; lines: string[] }): Promise<ImportLine[]> {
   const date = parsed.outbound.map((o) => o.baseDate).sort().at(-1)
   try {
     const stored = date ? (await repo.getRange(date, date)).outbound : []
@@ -49,7 +49,7 @@ async function applyDispatch(repo: Repository, name: string, parsed: ParseResult
  * 그래서 같이 고른 파일 중 배차 파일은 출고표 다음에 처리한다.
  */
 export async function importFiles(
-  files: { name: string; data: ArrayBuffer }[], repo: Repository, now: Date, updated: Updated[] = [],
+  files: { name: string; data: ArrayBuffer }[], repo: UploadRepository, now: Date, updated: Updated[] = [],
   setFileName: (name: string) => void = () => {},
 ): Promise<ImportLine[]> {
   const lines: ImportLine[] = []
