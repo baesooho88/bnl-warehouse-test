@@ -33,7 +33,7 @@ function setup() {
     dir, now: () => new Date(T0 + min * 60_000),
     list: async () => structuredClone(listing),
     read: async (f) => data.get(f.path)!.slice().buffer,
-    connect: async () => { seen.connect++; return { remote, saveRi: async () => {}, saveStock: async () => {} } },
+    connect: async () => { seen.connect++; return { db: null as never, remote, saveRi: async () => {}, saveStock: async () => {} } },
     notify: (t) => { notices.push(t) }, log: (t) => { logs.push(t) },
   }
   const put = (key: keyof Listing, name: string, bytes: Uint8Array, mtime = 1) => {

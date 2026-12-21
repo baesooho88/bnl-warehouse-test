@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { daysBetween, todayIso } from '../src/lib/dates'
 import type { Kind } from '../src/domain/types'
 import type { ImportLine } from '../src/lib/importFiles'
@@ -24,6 +25,7 @@ export function createRemoteRepo(remote: Remote): { repo: UploadRepository; setF
 }
 
 export type Connection = {
+  db: SupabaseClient
   remote: Remote
   saveRi: (date: string, items: RiItem[]) => Promise<void>
   saveStock: (date: string, items: StockItem[]) => Promise<void>

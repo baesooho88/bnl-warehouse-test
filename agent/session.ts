@@ -54,6 +54,7 @@ export async function connect(client: SupabaseClient, open = openData): Promise<
   if (error || !data.session || roleOf(data.session) !== 'admin') return 'login'
   const db: SupabaseClient = open(data.session.access_token)
   return {
+    db,
     remote: createSupabaseRemote(db),
     saveRi: (date, items) => saveRi(db, date, items),
     saveStock: (date, items) => saveStock(db, date, items),

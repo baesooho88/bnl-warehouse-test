@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { expect, test } from 'vitest'
-import { addVacation, recentNames, updateVacation } from '../src/vacation/vacations'
+import { addVacation, changeTypeIf, deleteVacationIf, fetchDates, recentNames, updateVacation } from '../src/vacation/vacations'
 
 // insert/select 결과만 정해 두는 최소 가짜 client
 function fakeClient(result: { error?: { code: string; message: string } | null; data?: unknown[] }) {
@@ -56,4 +56,38 @@ test('수정: 같은 규칙(이름 정리·중복)으로 그 줄만 바꾼다', 
   ])
   const dup = fakeClient({ error: { code: '23505', message: 'dup' } })
   expect(await updateVacation(dup.client, 7, { date: '2099-01-01', name: '테스트A', type: '연차' })).toBe('duplicate')
+})
+
+// 조건(eq)과 결과만 보는 가짜 client
+function condClient(result: { data?: unknown[]; error?: { message: string } }) {
+  const calls: unknown[] = []
+  const chain = {
+    eq: (c: string, v: unknown) => { calls.push([c, v]); return chain },
+    in: async (c: string, v: unknown) => { calls.push([c, v]); return { data: result.data ?? null, error: result.error ?? null } },
+    select: () => chain,
+    then: (ok: (r: unknown) => unknown) => ok({ data: result.data ?? null, error: result.error ?? null }),
+  }
+  const client = { from: () => ({ delete: () => { calls.push('delete'); return chain }, update: (r: unknown) => { calls.push(r); return chain }, select: () => chain }) } as unknown as SupabaseClient
+  return { client, calls }
+}
+
+test('조건부 삭제·변경: 번호와 종류가 모두 맞는 줄만, 바뀐 줄이 없으면 false', async () => {
+  const v = { id: 7, type: '연차' as const }
+  const del = condClient({ data: [{ id: 7 }] })
+  expect(await deleteVacationIf(del.client, v)).toBe(true)
+  expect(del.calls).toEqual(['delete', ['id', 7], ['type', '연차']])
+  const change = condClient({ data: [{ id: 7 }] })
+  expect(await changeTypeIf(change.client, v, '오전반차')).toBe(true)
+  expect(change.calls).toEqual([{ type: '오전반차' }, ['id', 7], ['type', '연차']])
+  expect(await deleteVacationIf(condClient({ data: [] }).client, v)).toBe(false)
+  expect(await changeTypeIf(condClient({ data: [] }).client, v, '오전반차')).toBe(false)
+  const bad = condClient({ error: { message: 'x' } }).client
+  await expect(deleteVacationIf(bad, v)).rejects.toThrow()
+  await expect(changeTypeIf(bad, v, '오전반차')).rejects.toThrow()
+})
+test('fetchDates: 그 날짜들만 읽고 오류는 던진다', async () => {
+  const c = condClient({ data: [{ id: 1 }] })
+  expect(await fetchDates(c.client, ['2099-01-01', '2099-01-05'])).toEqual([{ id: 1 }])
+  expect(c.calls).toEqual([['date', ['2099-01-01', '2099-01-05']]])
+  await expect(fetchDates(condClient({ error: { message: 'x' } }).client, ['2099-01-01'])).rejects.toThrow()
 })
