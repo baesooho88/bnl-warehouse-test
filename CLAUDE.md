@@ -13,7 +13,7 @@
 ## 작업 순서
 1. 새 브랜치에서 고치고 `npm test`, `npm run build`를 통과시킨 뒤 커밋하고 알린다.
 2. 사용자가 "main에 합쳐줘"라고 하면 fast-forward로 합치고 다시 테스트한다.
-3. `git push`, `npx supabase db push`, `npx supabase functions deploy`는 사용자가 한다. 필요한 명령만 알려 준다.
+3. `git push`, `npx supabase db push --remote`, `npx supabase functions deploy --remote`는 사용자가 한다. 필요한 명령만 알려 준다.
 4. push했다고 하면 `/배포확인`을 쓴다.
 
 - 운영 DB는 읽기만 한다(`npx supabase db query --remote --read-only`). 값을 바꿔야 하면 먼저 묻는다.
