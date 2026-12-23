@@ -52,7 +52,8 @@ body {
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 
-.app { max-width: 640px; margin: 0 auto; padding: 0 16px calc(var(--tab-h) + 24px); }
+/* clip: 화면이 옆에서 밀려 들어올 때 폭이 넘치면 휴대폰이 화면을 크게 계산해 하단 탭이 내려간다. hidden은 위에 붙는 날짜 줄이 풀린다 */
+.app { max-width: 640px; margin: 0 auto; padding: 0 16px calc(var(--tab-h) + 24px); overflow-x: clip; }
 .screen-title { font-size: 20px; font-weight: 700; margin: 16px 0 12px; }
 .empty { text-align: center; color: var(--muted); padding: 48px 0; }
 .btn {
