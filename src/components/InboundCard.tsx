@@ -85,7 +85,7 @@ function LclCard({ item, onOpen }: { item: Inbound; onOpen: (x: Inbound) => void
 export function InboundCard({ item, onOpen, statuses, flash }: { item: Inbound; onOpen: (x: Inbound) => void; statuses?: Map<string, ContainerStatus>; flash?: string | null }) {
   if (item.port === 'LCL') return <LclCard item={item} onOpen={onOpen} />
   const urgent = isUrgent(item.note)
-  // 상태는 칩 색(회색 입고예정 · 파랑 입고됨 · 초록 반입됨)과 아래 개수 줄로
+  // 상태는 칩 색(회색 점선 입고예정 · 파랑 입고됨 · 초록 ✓ 반입됨)과 아래 개수 줄로
   const list = item.containers.map((c) => ({ no: c.no, st: statuses?.get(statusKey(item.bl, c.no)) ?? ('입고예정' as const) }))
   return (
     <button id={`in-${item.id}`} className={`card in${urgent ? ' urgent' : ''}`} onClick={() => onOpen(item)}>
