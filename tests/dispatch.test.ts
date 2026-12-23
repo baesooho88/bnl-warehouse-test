@@ -83,3 +83,40 @@ test('달 없는 도착일이 기준일보다 작으면 다음 달(해 넘김 �
   expect(parseDispatch(['2일 도착', '1 : 1TX1'], '2026-11-30').bySeq.get(1)?.arrive).toBe('2026-12-02')
   expect(parseDispatch(['2일 도착', '1 : 1TX1'], '2026-12-31').bySeq.get(1)?.arrive).toBe('2027-01-02')
 })
+
+test("2026-12 형식: '12/24 (목) 도착'·'12/19 (토착)' 머리줄, 자재만 쓴 머리줄은 도착일을 이어받는다", () => {
+  const { bySeq, problems } = parseDispatch([
+    '당착',
+    '12 : 1T X1',
+    '12/19 (토착)',
+    '3 : 11T X1',
+    '12/24 (목) 도착',
+    '1 : 8T X1 (부산 - 테스트A)',
+    '인바',
+    '14, 15 : 8T X1 (09시)',
+    '12/25(금) 도착',
+    '20 : 5T X1',
+    '합판 / 인바',
+    '13 : 11T X6 / 11T X10 (합판 테스트공단)',
+    '16 : 11T X2 (13시)',
+  ], '2026-12-18')
+  expect(problems).toEqual([])
+  expect(bySeq.get(12)).toMatchObject({ arrive: null, invar: false })
+  expect(bySeq.get(3)?.arrive).toBe('2026-12-19')
+  expect(bySeq.get(1)).toMatchObject({ arrive: '2026-12-24', invar: false })
+  expect(bySeq.get(14)).toMatchObject({ arrive: '2026-12-24', invar: true, note: '09시' })
+  expect(bySeq.get(20)).toMatchObject({ arrive: '2026-12-25', invar: false })
+  expect(bySeq.get(13)).toMatchObject({ arrive: '2026-12-25', invar: false, vehicles: '11T×6 · 11T×10', note: '합판 테스트공단' })
+  expect(bySeq.get(16)).toMatchObject({ arrive: '2026-12-25', invar: true })
+})
+test("'1/2 (토) 도착'도 해를 넘긴다. 없는 날짜는 문제로 남긴다", () => {
+  expect(parseDispatch(['1/2 (토) 도착', '1 : 1TX1'], '2026-12-31').bySeq.get(1)?.arrive).toBe('2027-01-02')
+  expect(parseDispatch(['13/40 도착', '1 : 1TX1'], '2026-12-31').problems).toEqual(['읽지 못한 줄: 13/40 도착'])
+})
+test('차량 뒤에 붙은 글은 비고로', () => {
+  const { bySeq, problems } = parseDispatch(['당착', '14 : 25T X7 (06시 테스트) 금일상차', '20, 37 : TR X1 22톤 사이즈 없음', '4 : 11TON X1 (13시) - 20일 상차'], '2026-12-18')
+  expect(problems).toEqual([])
+  expect(bySeq.get(14)).toMatchObject({ vehicles: '25T×7', note: '06시 테스트 · 금일상차' })
+  expect(bySeq.get(37)).toMatchObject({ vehicles: 'TR×1', note: '22톤 사이즈 없음' })
+  expect(bySeq.get(4)).toMatchObject({ vehicles: '11T×1', note: '13시 · 20일 상차' })
+})

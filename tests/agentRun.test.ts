@@ -127,11 +127,24 @@ test('배차 탭이 아직 없는 편집본은 출고를 덮지 않고 기다린
   s.put('출고', OUT, fixtureBytes('outbound'))
   await s.tick(2)
   s.put('배차', DISPATCH, fixtureBytes('outbound')) // 출고표를 복사만 한 상태
-  await s.tick(3)
+  await s.tick(80)
   expect(s.remote.calls.replaceDays).toBe(1)
+  expect(s.notices).toEqual([])
+  expect(s.logs.filter((l) => l.includes('배차 탭을 기다려요'))).toHaveLength(1)
   s.put('배차', DISPATCH, dispatchBook(['당착', '1 : 5TX1']), 5)
   await s.tick(2)
   expect((await s.outbound()).find((o) => o.seq === 1)?.dispatch?.vehicles).toBe('5T×1')
+})
+
+test('모르는 양식의 탭이 있는 편집본은 알린다(배차표 머리줄이 또 바뀌었을 수 있다)', async () => {
+  const s = setup()
+  await s.tick()
+  const wb = readFixture('outbound')
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['내일 가는 것'], ['1 : 5TX1']]), 'Sheet1')
+  s.put('배차', DISPATCH, new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })))
+  await s.tick(12)
+  expect(s.remote.calls.replaceDays).toBe(0)
+  expect(s.notices).toHaveLength(1)
 })
 
 test('폴더와 내용이 다른 파일은 저장하지 않는다', async () => {
