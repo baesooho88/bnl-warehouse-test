@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx'
-import { portOfKind, type ParseResult } from '../domain/types'
+import { portOfKind, type Inbound, type ParseResult } from '../domain/types'
 import { DISPATCH_HEAD, parseDispatch } from './dispatch'
 import { detectKind, findHeaderRow, sheetBaseDate, sheetToGrid } from './grid'
 import { parseInboundSheet } from './inbound'
@@ -45,7 +45,13 @@ export function parseWorkbook(data: ArrayBuffer | Uint8Array, fileName: string, 
       result.outbound.push(...list)
       result.sheets.push({ kind, sheetName, baseDate, status: 'ok', count: list.length })
     } else {
-      const list = parseInboundSheet(grid, portOfKind(kind), baseDate, now)
+      const port = portOfKind(kind)
+      // 탭을 복사하면 '12.22 (2)'처럼 같은 날짜 시트가 생긴다: 아직 안 고친 똑같은 건은 버리고 id 번호를 이어 간다
+      const before = result.inbound.filter((x) => x.port === port && x.baseDate === baseDate)
+      const body = (x: Inbound) => JSON.stringify({ ...x, id: '' })
+      const seen = new Set(before.map(body))
+      const list = parseInboundSheet(grid, port, baseDate, now).filter((x) => !seen.has(body(x)))
+        .map((x, n) => ({ ...x, id: `${port}|${baseDate}|${before.length + n}` }))
       result.inbound.push(...list)
       result.sheets.push({ kind, sheetName, baseDate, status: 'ok', count: list.length })
     }
