@@ -12,10 +12,11 @@
   --signal-text: #6B4E00;
   --in: #1B3A64; /* 남색 계열(예전 파랑 대신) */
   --in-soft: #E6EBF2;
-  --arrived: #1D5FBF; /* 컨테이너 입고 */
-  --arrived-soft: #E3EEFC;
+  --arrived: #6A9FE0; /* 컨테이너 입고 */
+  --arrived-soft: #BFD7F7;
+  --arrived-text: #123F80;
   --stored: #1B6B35; /* 컨테이너 반입 */
-  --stored-soft: #E3F5E8;
+  --stored-text: #ffffff;
   --out: #A8480C;
   --out-soft: #FBEDE2;
   --urgent: #B42318;
@@ -38,10 +39,11 @@
     --signal-text: #FFE08A;
     --in: #A9BEDB;
     --in-soft: #1A2A40;
-    --arrived: #8AB8FF;
-    --arrived-soft: #14305A;
+    --arrived: #5B8FD6;
+    --arrived-soft: #1E4480;
+    --arrived-text: #CFE1FB;
     --stored: #7FD99A;
-    --stored-soft: #173322;
+    --stored-text: #0A1320;
     --out: #F0A060;
     --out-soft: #3A2614;
     --urgent: #FF8A80;
@@ -469,22 +471,28 @@ body:has(.detail) { overflow: hidden; }
 .card .top .bl { font-size: 15px; font-weight: 600; }
 .og-flat { border-left: 1px solid var(--line); }
 
-/* 컨테이너 상태: 초록 ✓ 반입 · 파랑 입고 · 회색 점선 예정 */
+/* 컨테이너 상태: 진행될수록 진하게. 회색 예정 → 파랑 입고 → 초록 ✓ 반입 */
 .cntr { font-size: 12px; font-weight: 600; padding: 1px 0; color: var(--text); }
 .cntr.s-plan, .cntr.s-in, .cntr.s-done { padding: 2px 6px; border: 1px solid; border-radius: 6px; }
-.cntr.s-plan { border-style: dashed; color: var(--muted); }
-.cntr.s-in { background: var(--arrived-soft); color: var(--arrived); }
-.cntr.s-done { background: var(--stored-soft); color: var(--stored); }
-.cntr.s-done::before, .cntr-sum .s-done::before { content: '✓ '; }
+.cntr.s-plan { background: var(--bg); color: var(--muted); border-color: var(--line); }
+.cntr.s-in { background: var(--arrived-soft); color: var(--arrived-text); border-color: var(--arrived); }
+.cntr.s-done { background: var(--stored); color: var(--stored-text); border-color: var(--stored); }
+.cntr.s-done::before { content: '✓ '; }
 .cntr.more { color: var(--muted); font-family: inherit; }
 .cntr-sum { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 13px; font-weight: 600; }
-.cntr-sum .s-plan { color: var(--muted); }
-.cntr-sum .s-in { color: var(--arrived); }
-.cntr-sum .s-done { color: var(--stored); }
-.cntr-bar { display: flex; height: 6px; margin-top: 6px; }
-.cntr-bar .s-done { background: var(--stored); }
-.cntr-bar .s-in { background: var(--arrived); }
-.cntr-bar .s-plan { background: var(--line); }
+.cntr-sum span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; border: 1px solid; vertical-align: -1px; }
+.cntr-sum .s-plan::before { background: var(--bg); border-color: var(--muted); }
+.cntr-sum .s-in::before { background: var(--arrived-soft); border-color: var(--arrived); }
+.cntr-sum .s-done::before { background: var(--stored); border-color: var(--stored); }
+.cntr-bar { display: flex; height: 8px; margin-top: 6px; border-radius: 4px; overflow: hidden; }
+.cntr-bar span { position: relative; background: var(--c); }
+.cntr-bar .s-done { --c: var(--stored); }
+.cntr-bar .s-in { --c: var(--arrived); }
+.cntr-bar .s-plan { --c: var(--line); }
+/* 경계를 앞 칸 색에서 부드럽게 잇는다. 개수가 0인 칸은 건너뛴다 */
+.cntr-bar .s-done:not(.zero) ~ span:not(.zero) { --from: var(--stored); }
+.cntr-bar .s-in:not(.zero) ~ span:not(.zero) { --from: var(--arrived); }
+.cntr-bar span:not(.zero) ~ span:not(.zero)::before { content: ''; position: absolute; inset: 0 auto 0 -8px; width: 16px; background: linear-gradient(90deg, var(--from), var(--c)); }
 
 /* 출고: 번호를 크게 */
 .og-seqs { font-size: 18px; font-weight: 700; }
@@ -599,9 +607,7 @@ body:has(.detail) { overflow: hidden; }
 }
 
 /* 컨테이너 진행 막대가 차오르기 */
-.cntr-bar { margin-right: -2px; }
-.cntr-bar span { flex: 0 0 0; margin-right: 2px; transition: flex-grow .5s var(--ease), margin .5s var(--ease); }
-.cntr-bar .zero { margin-right: 0; }
+.cntr-bar span { flex: 0 0 0; transition: flex-grow .5s var(--ease); }
 
 /* 저장 버튼: 글자 → 도는 원 → 초록 완료 */
 .btn.morph { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; transition: width .28s var(--ease), border-radius .28s var(--ease), background-color .2s, border-color .2s; }
