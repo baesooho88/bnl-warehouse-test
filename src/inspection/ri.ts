@@ -33,6 +33,13 @@ export async function fetchRi(client: SupabaseClient, date: string): Promise<RiI
   return (data as Row[]).map(fromRow)
 }
 
+/** 이 B/L들의 작업표 줄 전부(날짜 상관없이) */
+export async function fetchRiByBl(client: SupabaseClient, bls: string[]): Promise<RiItem[]> {
+  const { data, error } = await client.from('ri_items').select('*').in('bl', bls).order('base_date').order('idx')
+  if (error) throw new Error(error.message)
+  return (data as Row[]).map(fromRow)
+}
+
 export function onRiChange(client: SupabaseClient, cb: () => void): () => void {
   const channel = client
     .channel(`ri_items:${crypto.randomUUID()}`)

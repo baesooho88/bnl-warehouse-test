@@ -549,6 +549,9 @@ body:has(.detail) { overflow: hidden; }
 .todo-tile.hot:not(:disabled) { background: var(--signal); border-color: var(--signal); color: #13213A; }
 .todo-tile[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--text); }
 .todo-tile:disabled { color: var(--muted); cursor: default; }
+.ri-work { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ri-work small { font-size: 14px; font-weight: 500; }
+.ri-from { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .in-sum { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
 
 /* 차량 카드 */
