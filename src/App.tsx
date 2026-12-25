@@ -30,10 +30,18 @@ const dateParam = () => {
 }
 const cntrParam = () => new URLSearchParams(location.search).get('cntr')
 
+const TAB_KEY = 'tab' // 새로고침해도 보던 탭으로. 앱을 완전히 닫았다 열면 처음(입출고)부터
+const firstTab = (): Tab => {
+  const reloaded = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
+  if (dateParam() && !reloaded) return '입출고' // 알림으로 열었다
+  return (sessionStorage.getItem(TAB_KEY) as Tab | null) ?? '입출고' // 권한이 없거나 없어진 탭이면 아래 current가 입출고로 바꾼다
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined) // undefined = 확인 중
   const role: Role = roleOf(session ?? null)
-  const [tab, setTabState] = useState<Tab>('입출고')
+  const [tab, setTabState] = useState<Tab>(firstTab)
+  useEffect(() => sessionStorage.setItem(TAB_KEY, tab), [tab])
   const [slide, setSlide] = useState<'' | 'from-right' | 'from-left'>('')
   const touch = useRef<{ x: number; y: number } | null>(null)
   const swipeTo = useRef<((dir: 1 | -1) => void) | null>(null) // RI·달력 화면이 자기 날짜/달 넘기기를 걸어 둔다

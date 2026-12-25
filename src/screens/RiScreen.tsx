@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DateNav } from '../components/DateNav'
-import { MorphFace, type MorphState } from '../components/motion'
+import { Icon } from '../components/icons'
+import { MorphFace, Odometer, type MorphState } from '../components/motion'
 import { RiSheet } from '../components/RiSheet'
+import { WorkSheet } from '../components/WorkSheet'
 import { saveProgress } from '../inspection/inspections'
 import { riTarget, setCount, STEPS, stepLabel, stepOf, undoLast, withTarget, type Progress } from '../inspection/progress'
-import { fetchRi, latestRiDate, onRiChange } from '../inspection/ri'
+import { onRiChange } from '../inspection/ri'
 import { useInspections } from '../inspection/useInspections'
-import { addDays, todayIso } from '../lib/dates'
+import { fetchRiDay, firstRiDate, workLines, workSums, type RiWork } from '../inspection/work'
+import { addDays, formatMD, todayIso } from '../lib/dates'
 import { mergeRiRows, riQty, riWms, type RiItem } from '../parsers/ri'
 import { supabase } from '../storage/cloud/supabase'
 
@@ -15,33 +18,53 @@ const time = (iso: string) => {
   return `${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-/** RI: 관리자가 올린 RI 작업표만(B/L 하나에 카드 하나). 박스해체 → 검사 → 재포장 진행은 B/L 단위라 날짜가 바뀌어도 이어지고, 모두에게 바로 반영된다(알림은 없음). */
+const WORK_ICONS = ['해체', 'RI', '재포장'] as const
+
+/** RI: 관리자가 올린 RI 작업표만(B/L 하나에 카드 하나). 박스해체 → 검사 → 재포장 진행은 B/L 단위라 날짜가 바뀌어도 이어지고, 모두에게 바로 반영된다(알림은 없음). 지난 작업표의 B/L은 마지막으로 작업한 날의 화면으로 옮겨 간다. */
 export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => void) | null } }) {
   const [date, setDate] = useState<string | null>(null)
   useEffect(() => {
     swipeRef.current = (dir) => setDate((d) => d && addDays(d, dir))
     return () => { swipeRef.current = null }
   }, [swipeRef])
-  const [items, setItems] = useState<RiItem[] | null>(null)
+  const [data, setData] = useState<{ date: string; items: RiItem[]; work: RiWork[]; workRows: RiItem[] } | null>(null)
   const { progress, reload } = useInspections()
   // 저장 중이거나 막 저장한 B/L. '완료'가 보이는 동안은 카드를 제자리(wasDone)에 두고, 끝나면 옮긴다
   const [phase, setPhase] = useState<Record<string, { wasDone: boolean; state: MorphState }>>({})
   const movedAt = useRef(0)
   const [sheet, setSheet] = useState<{ bl: string; value: Progress } | null>(null) // '일부만' 팝업
   const closeSheet = useCallback(() => setSheet(null), [])
+  const [listed, setListed] = useState<number | null>(null) // 누른 '한 작업' 칸(단계)
+  const closeList = useCallback(() => setListed(null), [])
   const [message, setMessage] = useState('')
+  const [notice, setNotice] = useState('') // 방금 저장한 B/L이 다른 날짜로 옮겨 갔을 때
+  const savedBl = useRef<string | null>(null)
 
-  // 처음엔 가장 최근 작업표 날짜로(없으면 오늘)
   useEffect(() => {
     const today = todayIso(new Date())
-    latestRiDate(supabase).then((d) => setDate((cur) => cur ?? d ?? today)).catch(() => setDate((cur) => cur ?? today))
+    firstRiDate(supabase, today).catch(() => today).then((d) => setDate((cur) => cur ?? d))
   }, [])
 
+  const loads = useRef(0)
   const loadRi = useCallback(() => {
     if (!date) return
-    fetchRi(supabase, date).then(setItems).catch(() => { setItems([]); setMessage('RI 작업표를 불러오지 못했어요. 인터넷을 확인해 주세요') })
+    const n = ++loads.current
+    fetchRiDay(supabase, date).then((d) => {
+      if (n !== loads.current) return // 그 사이 날짜를 넘겼거나 더 새로 읽고 있다
+      setData({ date, ...d })
+      const bl = savedBl.current
+      savedBl.current = null
+      if (bl && !d.items.some((x) => x.bl === bl)) setNotice(date < todayIso(new Date()) ? `${bl} 건을 오늘 화면으로 옮겼어요` : `${bl} 건은 원래 작업표 날짜로 돌아갔어요`)
+    }).catch(() => {
+      if (n !== loads.current) return
+      setData((cur) => (cur?.date === date ? cur : { date, items: [], work: [], workRows: [] })) // 다시 읽다 끊긴 것이면 보던 것을 둔다
+      setMessage('RI 작업표를 불러오지 못했어요. 인터넷을 확인해 주세요')
+    })
   }, [date])
-  useEffect(loadRi, [loadRi])
+  // 진행이 바뀌면 그날 작업량과 보일 날짜도 바뀐다. '완료'가 보이는 동안은 기다렸다가 옮긴다
+  const idle = !Object.keys(phase).length
+  useEffect(() => { if (idle) loadRi() }, [loadRi, progress, idle])
+  useEffect(() => setNotice(''), [date])
   useEffect(() => onRiChange(supabase, loadRi), [loadRi])
 
   /** 큰 버튼: 지금 단계를 모두 끝낸다. 다 끝난 카드에서는 마지막 단계를 되돌린다 */
@@ -51,8 +74,10 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
     const show = (state: MorphState) => setPhase((x) => ({ ...x, [bl]: { wasDone: step === null, state } }))
     show('busy')
     setMessage('')
+    setNotice('')
     try {
       await saveProgress(supabase, bl, step === null ? undoLast(p) : setCount(p, step, p.total))
+      savedBl.current = bl
       await reload() // 다음 단계가 보인 뒤에 버튼을 풀어 준다
       if (step !== null) {
         show('ok')
@@ -68,7 +93,9 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
 
   async function saveCounts(bl: string, p: Progress) {
     try {
+      setNotice('')
       await saveProgress(supabase, bl, p)
+      savedBl.current = bl
       await reload()
       movedAt.current = Date.now()
       return true
@@ -77,7 +104,7 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
     }
   }
 
-  const card = (key: string, bl: string, p: Progress, body: React.ReactNode, side: string[], note: string | null) => {
+  const card = (key: string, bl: string, p: Progress, body: React.ReactNode, side: string[], note: string | null, from: string | null) => {
     const step = stepOf(p)
     const state = phase[bl]?.state ?? 'idle'
     return (
@@ -87,6 +114,7 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
             <div className="top">
               {step === null ? <span className="badge ok">완료{p.doneAt && ` ${time(p.doneAt)}`}</span> : <span className="badge inspect">{stepLabel(p)}</span>}
               <b className="bl">{bl}</b>
+              {from && <span className="ri-from">{formatMD(from)} 작업표</span>}
             </div>
             {body}
           </div>
@@ -116,7 +144,8 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
     )
   }
 
-  if (date === null || items === null) return <main className="empty">불러오는 중…</main>
+  if (date === null || data === null) return <main className="empty">불러오는 중…</main>
+  const { date: shown, items, work, workRows } = data // 날짜를 넘기고 새로 읽는 동안은 앞 날짜 것이 보인다
 
   // 분류 없이 한 목록. 진행이 B/L 단위라 같은 B/L 여러 줄은 카드 하나로, 아직 안 끝난 것 먼저
   const byBl = new Map<string, RiItem[]>()
@@ -126,26 +155,41 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
   cards.sort((a, b) => last(a) - last(b))
   const at = (step: number | null) => cards.filter((c) => stepOf(c.p) === step).length
 
+  const day = shown === todayIso(new Date()) ? '오늘' : `${formatMD(shown)}에`
+
   return (
     <>
       <DateNav date={date} onChange={setDate} />
-      {items.length ? (
-        <section className="summary" aria-label="요약">
-          <div className="row"><span>RI 작업 <b>{cards.length}</b> (완료 <b>{at(null)}</b>)</span></div>
-          <div className="row sub">{STEPS.map((s, i) => <span key={s.name}>{s.short} 남음 <b>{at(i)}</b></span>)}</div>
+      {(items.length > 0 || work.length > 0) && (
+        <section className="todo" aria-label={`${day} 한 작업`}>
+          <h2>{day} 한 작업</h2>
+          <div className="todo-grid tiles-3">
+            {workSums(work).map((w, i) => (
+              <button key={STEPS[i].name} className="todo-tile" aria-haspopup="dialog" disabled={!w.bls} onClick={() => setListed(i)}>
+                <Icon name={WORK_ICONS[i]} />
+                <b><Odometer value={w.bls} /> <small>B/L</small></b>
+                <span>{STEPS[i].short} {w.boxes}박스</span>
+              </button>
+            ))}
+          </div>
         </section>
+      )}
+      {items.length ? (
+        <p className="in-sum">RI 작업 {cards.length} · 완료 {at(null)} · 남음: {STEPS.map((s, i) => `${s.short} ${at(i)}`).join(', ')}</p>
       ) : <p className="empty">이 날짜에는 RI 작업이 없어요</p>}
+      {notice && <p className="hint" role="status">{notice}</p>}
       {message && <p className="sheet-msg" role="alert">{message}</p>}
 
       <div className="ri-grid">
-      {cards.map(({ bl, rows, p }) => card(`ri${rows[0].idx}`, bl, p, mergeRiRows(rows).map((x) => (
+      {cards.map(({ bl, rows, p }) => card(bl, bl, p, mergeRiRows(rows).map((x) => (
         <div key={x.idx}>
           <div className="item">{x.item ?? '(품명 없음)'}</div>
           <div className="meta">{[x.riLocation && `준비 위치 ${x.riLocation}`, x.hull && `호선 ${x.hull}`, x.po && `PO ${x.po}`, riQty(x.qtyText), x.box !== 'ALL' && x.box].filter(Boolean).join(' · ')}</div>
           {(x.presWork || x.presReport) && <div className="meta">PRESERVATION {[x.presWork && `작업필요 ${x.presWork}`, x.presReport && `REPORT ${x.presReport}`].filter(Boolean).join(' · ')}</div>}
         </div>
-      )), [...new Set(rows.flatMap((x) => riWms(x.wms)))], [...new Set(rows.map((x) => x.note).filter(Boolean))].join(' / ') || null))}
+      )), [...new Set(rows.flatMap((x) => riWms(x.wms)))], [...new Set(rows.map((x) => x.note).filter(Boolean))].join(' / ') || null, rows[0].baseDate === shown ? null : rows[0].baseDate))}
       </div>
+      {listed !== null && <WorkSheet title={`${formatMD(shown)} RI ${STEPS[listed].name}`} lines={workLines(work, listed, workRows)} onClose={closeList} />}
       {sheet && <RiSheet bl={sheet.bl} value={sheet.value} onSave={(p) => saveCounts(sheet.bl, p)} onClose={closeSheet} />}
     </>
   )

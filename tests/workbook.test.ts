@@ -124,3 +124,17 @@ test('연말: 뒤에 다른 달 시트가 이어지는 1월 시트는 올해, �
   expect(dates(['1.5', '1.6', '12.7'])).toEqual(['2026-01-05', '2026-01-06', '2026-12-07'])
   expect(dates(['12.30', '12.31', '1.4', '1.5'])).toEqual(['2026-12-30', '2026-12-31', '2027-01-04', '2027-01-05'])
 })
+
+test("입고: 탭을 복사한 '11.5 (2)'가 있어도 번호가 겹치지 않고, 똑같은 건은 한 번만, 다른 건은 남긴다", () => {
+  const plain = parseWorkbook(fixtureBytes('sinhang'), 'sinhang.xlsx', now).inbound
+  const wb = readFixture('sinhang')
+  XLSX.utils.book_append_sheet(wb, wb.Sheets['11.5'], '11.5 (2)')
+  expect(parseWorkbook(toBytes(wb), 'x.xlsx', now).inbound).toEqual(plain)
+
+  XLSX.utils.book_append_sheet(wb, wb.Sheets['11.4'], '11.5 (3)') // 내용이 다른 탭
+  XLSX.utils.book_append_sheet(wb, wb.Sheets['11.3'], '11.5 (4)')
+  const { inbound } = parseWorkbook(toBytes(wb), 'x.xlsx', now)
+  expect(inbound.length).toBeGreaterThan(plain.length)
+  expect(new Set(inbound.map((x) => x.id)).size).toBe(inbound.length)
+  expect(inbound.slice(0, plain.length)).toEqual(plain) // 원래 건의 번호는 그대로
+})

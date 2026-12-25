@@ -12,13 +12,15 @@
   --signal-text: #6B4E00;
   --in: #3A4E88;
   --in-soft: #E2EAF8;
+  --arrived: #6A9FE0; /* 컨테이너 입고 */
+  --arrived-soft: #BFD7F7;
+  --arrived-text: #123F80;
+  --stored: #1B6B35; /* 컨테이너 반입 */
+  --stored-text: #ffffff;
   --out: #A8480C;
   --out-soft: #FBEDE2;
   --urgent: #B42318;
   --urgent-soft: #FDECEA;
-  --st-in: #1769AA; /* 컨테이너 입고 */
-  --st-done: #187A33; /* 컨테이너 반입 */
-  --on-st: #fff;
   --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --gutter: 16px;
   --r: 12px;
@@ -38,13 +40,15 @@
     --signal-text: #FFE08A;
     --in: #9FC8F2;
     --in-soft: #20304F;
+    --arrived: #5B8FD6;
+    --arrived-soft: #1E4480;
+    --arrived-text: #CFE1FB;
+    --stored: #7FD99A;
+    --stored-text: #0E1322;
     --out: #F0A060;
     --out-soft: #3A2614;
     --urgent: #FF8A80;
     --urgent-soft: #45201F;
-    --st-in: #7CC0F5;
-    --st-done: #7FD99A;
-    --on-st: #0E1322;
     color-scheme: dark;
   }
 }
@@ -59,7 +63,8 @@ body {
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 
-.app { max-width: 640px; margin: 0 auto; padding: 0 16px calc(var(--tab-h) + 24px); }
+/* clip: 화면이 옆에서 밀려 들어올 때 폭이 넘치면 휴대폰이 화면을 크게 계산해 하단 탭이 내려간다. hidden은 위에 붙는 날짜 줄이 풀린다 */
+.app { max-width: 640px; margin: 0 auto; padding: 0 16px calc(var(--tab-h) + 24px); overflow-x: clip; }
 .screen-title { font-size: 20px; font-weight: 700; margin: 16px 0 12px; }
 .empty { text-align: center; color: var(--muted); padding: 48px 0; }
 .btn {
@@ -468,18 +473,28 @@ body:has(.detail) { overflow: hidden; }
 .note-box { border-radius: 8px; }
 .card .top .bl { font-size: 16.5px; font-weight: 600; }
 
-/* 컨테이너 상태: 번호 옆에 글자와 색으로. 예정은 테두리만, 입고 파랑, 반입 초록 */
-.cntr { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+/* 컨테이너 상태: 진행될수록 진하게. 회색 예정 → 파랑 입고 → 초록 ✓ 반입 */
+.cntr { font-size: 14px; font-weight: 600; padding: 1px 0; color: var(--text); }
+.cntr.s-plan, .cntr.s-in, .cntr.s-done { padding: 2px 6px; border: 1px solid; border-radius: 6px; }
+.cntr.s-plan { background: var(--bg); color: var(--muted); border-color: var(--line); }
+.cntr.s-in { background: var(--arrived-soft); color: var(--arrived-text); border-color: var(--arrived); }
+.cntr.s-done { background: var(--stored); color: var(--stored-text); border-color: var(--stored); }
+.cntr.s-done::before { content: '✓ '; }
 .cntr.more { color: var(--muted); font-family: inherit; }
-.cntr-st { display: inline-block; padding: 2px 7px; border: 1.5px solid var(--muted); border-radius: 6px; background: var(--surface); color: var(--muted); font: 700 14px/1.35 'Pretendard Variable', system-ui, sans-serif; white-space: nowrap; }
-.cntr-st.s-in { border-color: var(--st-in); background: var(--st-in); color: var(--on-st); }
-.cntr-st.s-done { border-color: var(--st-done); background: var(--st-done); color: var(--on-st); }
-.cntr-st option { background: var(--surface); color: var(--text); }
-.cntr-sum { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 6px; }
-.cntr-bar { display: flex; height: 8px; margin-top: 6px; }
-.cntr-bar .s-done { background: var(--st-done); }
-.cntr-bar .s-in { background: var(--st-in); }
-.cntr-bar .s-plan { background: var(--line); }
+.cntr-sum { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 14.5px; font-weight: 600; }
+.cntr-sum span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; border: 1px solid; vertical-align: -1px; }
+.cntr-sum .s-plan::before { background: var(--bg); border-color: var(--muted); }
+.cntr-sum .s-in::before { background: var(--arrived-soft); border-color: var(--arrived); }
+.cntr-sum .s-done::before { background: var(--stored); border-color: var(--stored); }
+.cntr-bar { display: flex; height: 8px; margin-top: 6px; border-radius: 4px; overflow: hidden; }
+.cntr-bar span { position: relative; background: var(--c); }
+.cntr-bar .s-done { --c: var(--stored); }
+.cntr-bar .s-in { --c: var(--arrived); }
+.cntr-bar .s-plan { --c: var(--line); }
+/* 경계를 앞 칸 색에서 부드럽게 잇는다. 개수가 0인 칸은 건너뛴다 */
+.cntr-bar .s-done:not(.zero) ~ span:not(.zero) { --from: var(--stored); }
+.cntr-bar .s-in:not(.zero) ~ span:not(.zero) { --from: var(--arrived); }
+.cntr-bar span:not(.zero) ~ span:not(.zero)::before { content: ''; position: absolute; inset: 0 auto 0 -8px; width: 16px; background: linear-gradient(90deg, var(--from), var(--c)); }
 
 /* 출고: 번호를 크게 */
 .og-seqs { font-size: 21px; font-weight: 700; }
@@ -536,6 +551,13 @@ body:has(.detail) { overflow: hidden; }
 .todo-tile.hot:not(:disabled) { background: var(--signal); border-color: var(--signal); color: #13213A; }
 .todo-tile[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--text); }
 .todo-tile:disabled { color: var(--muted); cursor: default; }
+.tiles-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.todo-tile > .cntr-sum { margin: 0; font-size: 16.5px; font-weight: 500; }
+.work-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.work-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); word-break: break-word; }
+.work-list .top { display: flex; justify-content: space-between; gap: 8px; }
+.todo-tile small { font-size: 14px; font-weight: 500; }
+.ri-from { font-size: 14.5px; color: var(--muted); white-space: nowrap; }
 .in-sum { margin: 0 0 8px; font-size: 16px; color: var(--muted); }
 
 /* 차량 카드 */
@@ -592,9 +614,7 @@ body:has(.detail) { overflow: hidden; }
 }
 
 /* 컨테이너 진행 막대가 차오르기 */
-.cntr-bar { margin-right: -2px; }
-.cntr-bar span { flex: 0 0 0; margin-right: 2px; transition: flex-grow .5s var(--ease), margin .5s var(--ease); }
-.cntr-bar .zero { margin-right: 0; }
+.cntr-bar span { flex: 0 0 0; transition: flex-grow .5s var(--ease); }
 
 /* 저장 버튼: 글자 → 도는 원 → 초록 완료 */
 .btn.morph { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; transition: width .28s var(--ease), border-radius .28s var(--ease), background-color .2s, border-color .2s; }

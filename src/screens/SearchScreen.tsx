@@ -25,7 +25,7 @@ export function SearchScreen() {
     <>
       <h1 className="screen-title">재고 검색</h1>
       <input className="search" type="search" placeholder="B/L · 품명 · PO · Project · Location · BOX"
-        aria-label="검색어" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+        aria-label="검색어" value={query} onChange={(e) => setQuery(e.target.value)} />
       {failed && <p className="empty">재고를 불러오지 못했어요. 인터넷을 확인해 주세요</p>}
       {!failed && !stock && <p className="hint">재고 불러오는 중…</p>}
       {stock && !stock.date && <p className="empty">아직 올라온 재고 파일이 없어요</p>}

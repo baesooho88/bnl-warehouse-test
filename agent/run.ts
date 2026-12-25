@@ -50,8 +50,13 @@ async function upload({ key, file }: Job, data: ArrayBuffer, c: Connection): Pro
   const saved = new Date(file.mtime) // 연도 없는 날짜의 기준: 오래된 파일을 올해·내년 것으로 읽지 않게
   if (key === '출고' || key === '배차') {
     // 배차 탭을 넣기 전의 편집본은 앱이 출고표로 읽어 저장된 출고를 덮는다
-    const hasDispatch = !!parseWorkbook(new Uint8Array(data), file.name, saved).dispatchLines
-    if (hasDispatch !== (key === '배차')) throw new Error(hasDispatch ? '출고 폴더의 파일에 배차 탭이 있어요' : '배차 탭이 아직 없어요')
+    const book = parseWorkbook(new Uint8Array(data), file.name, saved)
+    if (key === '출고' && book.dispatchLines) throw new Error('출고 폴더의 파일에 배차 탭이 있어요')
+    if (key === '배차' && !book.dispatchLines) {
+      // 편집본은 늘 배차 탭 없이 먼저 저장된다. 탭을 넣어 저장하면 바뀐 파일로 다시 온다
+      if (book.outbound.length && book.sheets.every((s) => s.kind)) return [{ level: 'ok', text: `${file.name}: 배차 탭을 기다려요` }]
+      throw new Error('배차 탭을 알아보지 못했어요')
+    }
   }
   const wrong = (): never => { throw new Error(`${key} 폴더에 다른 종류의 파일이 있어요`) }
   const { repo, setFileName } = createRemoteRepo(c.remote)

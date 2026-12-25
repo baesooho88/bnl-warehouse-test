@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DateNav } from '../components/DateNav'
-import { SlidePill } from '../components/motion'
+import { Odometer, SlidePill } from '../components/motion'
 import { tons } from '../components/format'
-import { InboundCard, InboundGroupCard } from '../components/InboundCard'
-import { groupInbound } from '../lib/inboundGroups'
+import { CNTR_CLASS, InboundCard, InboundGroupCard, SHORT } from '../components/InboundCard'
+import { containerStates, groupInbound } from '../lib/inboundGroups'
+import { CONTAINER_STATUSES, type ContainerStatus } from '../inbound/containerStatus'
 import { useContainerStatuses } from '../inbound/useContainerStatuses'
 import { useInspections } from '../inspection/useInspections'
 import { OutboundGroups, TodoTiles } from '../components/OutboundGroups'
@@ -46,6 +47,7 @@ export function ListScreen(props: {
   const groups = useMemo(() => groupInbound(data?.inbound ?? []).sort((a, b) => Number(a[0].port === 'LCL') - Number(b[0].port === 'LCL')), [data])
 
   // 알림의 컨테이너가 이 날짜에 있으면: 그 카드로 내려가 컨테이너를 반짝인다(묶음이면 펼쳐 B/L까지). 없으면 데이터가 들어올 때 다시 본다.
+  const [inPick, setInPick] = useState<{ date: string; st: ContainerStatus } | null>(null)
   const [flash, setFlash] = useState<string | null>(null)
   useEffect(() => {
     if (!focusCntr) return
@@ -54,6 +56,7 @@ export function ListScreen(props: {
     onFocused?.()
     setFilter('입고')
     if (g.length > 1) setOpen((s) => new Set(s).add(g[0].id))
+    setInPick(null) // 골라 보던 상태에 가려지지 않게
     setFlash(focusCntr)
   }, [focusCntr, groups, onFocused])
   // 반짝임을 끝내 두어야 같은 컨테이너 알림이 또 와도 다시 반짝인다
@@ -65,6 +68,10 @@ export function ListScreen(props: {
     return () => clearTimeout(t)
   }, [flash])
   const { statuses } = useContainerStatuses(inbound.map((x) => x.bl))
+  // 입고 맨 위 칸: 컨테이너 상태별 대수. 누르면 그 상태의 컨테이너가 있는 카드만(다시 누르면 전체)
+  const states = containerStates(inbound, statuses)
+  const inCounts = CONTAINER_STATUSES.map((st) => [st, [...states.values()].filter((x) => x === st).length] as const)
+  const onlyIn = inPick?.date === date && inCounts.some(([st, n]) => st === inPick.st && n) ? inPick.st : null
   const outbound = data?.outbound ?? []
   const { progress } = useInspections()
   // 상차 전에 확인할 일(검사·당일착). 고른 칸은 날짜를 넘기거나 그 일이 다 끝나면 풀린다
@@ -96,9 +103,22 @@ export function ListScreen(props: {
           {data !== null && !(filter === '입고' ? inbound : outbound).length && <p className="empty">이 날짜에는 {filter}가 없어요</p>}
           {filter === '입고' && inbound.length > 0 && (
             <>
-              <p className="in-sum">북항 {inCount('북항')} · 신항 {inCount('신항')}{inCount('LCL') > 0 && ` · LCL ${inCount('LCL')}`} · 컨테이너 {inbound.reduce((s, x) => s + x.containers.length, 0)}대 · {tons(inbound.reduce((s, x) => s + (x.weightKg ?? 0), 0))}</p>
+              {states.size > 0 && (
+                <section className="todo" aria-label="컨테이너 입고 상태">
+                  <h2>컨테이너 입고 상태</h2>
+                  <div className="todo-grid tiles-3">
+                    {inCounts.map(([st, n]) => (
+                      <button key={st} className="todo-tile" aria-pressed={onlyIn === st} disabled={!n} onClick={() => setInPick(onlyIn === st ? null : { date, st })}>
+                        <span className="cntr-sum"><span className={`s-${CNTR_CLASS[st]}`}>{SHORT[st]}</span></span>
+                        <b><Odometer value={n} /> <small>대</small></b>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+              <p className="in-sum">북항 {inCount('북항')} · 신항 {inCount('신항')}{inCount('LCL') > 0 && ` · LCL ${inCount('LCL')}`} · 컨테이너 {states.size}대 · {tons(inbound.reduce((s, x) => s + (x.weightKg ?? 0), 0))}</p>
               <div className="in-list">
-                {groups.map((g) => (g.length === 1
+                {groups.filter((g) => !onlyIn || g[0].containers.some((c) => states.get(c.no) === onlyIn)).map((g) => (g.length === 1
                   ? <InboundCard key={g[0].id} item={g[0]} onOpen={onOpenIn} statuses={statuses} flash={flash} />
                   : <InboundGroupCard key={g[0].id} items={g} open={open.has(g[0].id)} onToggle={() => toggle(g[0].id)} onOpen={onOpenIn} statuses={statuses} flash={flash} />))}
               </div>

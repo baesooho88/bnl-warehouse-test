@@ -1,25 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { setCount, STEPS, stepOf, type Progress } from '../inspection/progress'
+import { useSheetBack } from './useSheetBack'
 
 /** '일부만' 팝업: 단계마다 끝낸 박스 수를 맞춘다. 잘못 누른 것을 고치는 곳이기도 하다 */
 export function RiSheet({ bl, value, onSave, onClose }: { bl: string; value: Progress; onSave: (p: Progress) => Promise<boolean>; onClose: () => void }) {
   const [p, setP] = useState(value)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-
-  // 휴대폰 뒤로가기 버튼으로 팝업만 닫는다 (VacationSheet와 같은 방식)
-  useEffect(() => {
-    if (!history.state?.sheet) history.pushState({ sheet: true }, '')
-    const onPop = () => onClose()
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [onClose])
-  const closing = useRef(false)
-  const close = () => {
-    if (closing.current) return
-    closing.current = true
-    history.back()
-  }
+  const close = useSheetBack(onClose)
 
   async function save() {
     setBusy(true)

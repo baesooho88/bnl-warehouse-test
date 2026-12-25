@@ -1,11 +1,12 @@
 import type { Inbound } from '../domain/types'
 import { CONTAINER_STATUSES, statusKey, type ContainerStatus } from '../inbound/containerStatus'
+import { containerStates } from '../lib/inboundGroups'
 import { vehicleChips } from '../lib/outboundGroups'
 import { isUrgent } from '../lib/urgent'
 import { kg, tons } from './format'
 import { Expand } from './motion'
 
-const CNTR_CLASS = { 입고예정: 'plan', 입고됨: 'in', 반입됨: 'done' } as const
+export const CNTR_CLASS = { 입고예정: 'plan', 입고됨: 'in', 반입됨: 'done' } as const
 
 // 파일의 '구분' 칸은 이미 B/L 합계('20DC X 14')이고 병합 셀이라 컨테이너마다 반복된다 → 중복만 걷어 낸다
 export const containerTypes = (cs: Inbound['containers']) =>
@@ -23,25 +24,25 @@ export function shownContainers(nos: string[], flash: string | null | undefined)
 export const statusCounts = (sts: ContainerStatus[]) =>
   CONTAINER_STATUSES.map((st) => [st, sts.filter((x) => x === st).length] as const).filter(([, n]) => n > 0)
 
-const SHORT = { 입고예정: '예정', 입고됨: '입고', 반입됨: '✓ 반입' } as const
+export const SHORT = { 입고예정: '예정', 입고됨: '입고', 반입됨: '반입' } as const
 
-/** 컨테이너 상태 표시: 현장에서 바로 읽히게 글자와 색으로(회색 테두리 예정 · 파랑 입고 · 초록 반입) */
-export const statusClass = (st: ContainerStatus) => `cntr-st s-${CNTR_CLASS[st]}`
-const StatusBadge = ({ st, n }: { st: ContainerStatus; n?: number }) => <span className={statusClass(st)}>{SHORT[st]}{n !== undefined && ` ${n}`}</span>
-
-/** 상태별 개수와 막대. 진행 순서 거꾸로(반입 → 입고 → 예정): 다 된 것부터 읽히게. 하나뿐이면 번호 옆 표시로 충분하다. */
+/** 진행 순서 거꾸로(반입 → 입고 → 예정): 다 된 것부터 읽히게. 막대는 컨테이너가 여러 개일 때만. */
 function CntrSummary({ sts }: { sts: ContainerStatus[] }) {
-  if (sts.length < 2) return null
+  const counts = statusCounts(sts).reverse()
   return (
     <>
-      <div className="cntr-sum">{statusCounts(sts).reverse().map(([st, n]) => <StatusBadge key={st} st={st} n={n} />)}</div>
-      <div className="cntr-bar" aria-hidden="true">
-        {/* 0개 칸도 남겨 두어야 상태가 바뀔 때 막대가 차오른다 */}
-        {[...CONTAINER_STATUSES].reverse().map((st) => {
-          const n = sts.filter((x) => x === st).length
-          return <span key={st} className={`s-${CNTR_CLASS[st]}${n ? '' : ' zero'}`} style={{ flexGrow: n }} />
-        })}
+      <div className="cntr-sum">
+        {counts.map(([st, n]) => <span key={st} className={`s-${CNTR_CLASS[st]}`}>{SHORT[st]} {n}</span>)}
       </div>
+      {sts.length > 1 && (
+        <div className="cntr-bar" aria-hidden="true">
+          {/* 0개 칸도 남겨 두어야 상태가 바뀔 때 막대가 차오른다 */}
+          {[...CONTAINER_STATUSES].reverse().map((st) => {
+            const n = sts.filter((x) => x === st).length
+            return <span key={st} className={`s-${CNTR_CLASS[st]}${n ? '' : ' zero'}`} style={{ flexGrow: n }} />
+          })}
+        </div>
+      )}
     </>
   )
 }
@@ -51,7 +52,7 @@ function CntrList({ list, flash }: { list: { no: string; st: ContainerStatus }[]
   return (
     <div className="cntr-list">
       {list.slice(0, shown.length).map(({ no, st }, i) => (
-        <span key={`${no}${i}`} className={`cntr${no === flash ? ' flash' : ''}`}><StatusBadge st={st} />{no}</span>
+        <span key={`${no}${i}`} className={`cntr s-${CNTR_CLASS[st]}${no === flash ? ' flash' : ''}`} title={st} aria-label={`${no} ${st}`}>{no}</span>
       ))}
       {more > 0 && <span className="cntr more">외 {more}개</span>}
     </div>
@@ -85,6 +86,7 @@ function LclCard({ item, onOpen }: { item: Inbound; onOpen: (x: Inbound) => void
 export function InboundCard({ item, onOpen, statuses, flash }: { item: Inbound; onOpen: (x: Inbound) => void; statuses?: Map<string, ContainerStatus>; flash?: string | null }) {
   if (item.port === 'LCL') return <LclCard item={item} onOpen={onOpen} />
   const urgent = isUrgent(item.note)
+  // 상태는 칩 색(회색 입고예정 · 파랑 입고됨 · 초록 ✓ 반입됨)과 아래 개수 줄로
   const list = item.containers.map((c) => ({ no: c.no, st: statuses?.get(statusKey(item.bl, c.no)) ?? ('입고예정' as const) }))
   return (
     <button id={`in-${item.id}`} className={`card in${urgent ? ' urgent' : ''}`} onClick={() => onOpen(item)}>
@@ -109,7 +111,7 @@ export function InboundCard({ item, onOpen, statuses, flash }: { item: Inbound; 
 
 /**
  * 혼재: 같은 컨테이너에 실린 B/L 여러 건을 카드 하나로 접는다. 펼치면 B/L마다 한 줄(누르면 상세).
- * 컨테이너 상태는 B/L 중 가장 덜 진행된 상태(하나라도 입고예정이면 입고예정).
+ * 컨테이너 색은 B/L 중 가장 덜 진행된 상태(하나라도 입고예정이면 입고예정).
  */
 export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flash }: {
   items: Inbound[]; open: boolean; onToggle: () => void; onOpen: (x: Inbound, bls: string[]) => void; statuses?: Map<string, ContainerStatus>; flash?: string | null
@@ -119,9 +121,7 @@ export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flas
   const urgent = items.some((x) => isUrgent(x.note))
   const names = [...new Set(items.map((x) => x.item ?? '(품명 없음)'))]
   const hulls = [...new Set(items.flatMap((x) => (x.hull ? [x.hull] : [])))]
-  const order = ['입고예정', '입고됨', '반입됨'] as const
-  const status = (no: string) => order[Math.min(...bls.map((bl) => order.indexOf(statuses?.get(statusKey(bl, no)) ?? '입고예정')))]
-  const list = [...new Set(first.containers.map((c) => c.no))].map((no) => ({ no, st: status(no) }))
+  const list = [...containerStates(items, statuses ?? new Map())].map(([no, st]) => ({ no, st }))
   return (
     <section id={`in-${first.id}`} className={`card in in-group${urgent ? ' urgent' : ''}`}>
       <button className="in-group-head" aria-expanded={open} onClick={onToggle}>
