@@ -246,6 +246,9 @@ body:has(.detail) { overflow: hidden; }
   border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
 }
 .sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+/* 팝업에서 민 것이 뒤 화면으로 넘어가지 않게 */
+body:has(.sheet-backdrop) { overflow: hidden; }
+.sheet-backdrop, .sheet { overscroll-behavior: contain; }
 .sheet-close { min-width: 48px; min-height: 48px; border: 0; background: none; color: var(--muted); font-size: 18px; }
 .muted { color: var(--muted); }
 .vac-list { list-style: none; margin: 0 0 12px; padding: 0; }
