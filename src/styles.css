@@ -396,8 +396,28 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .og-flat .og-card:first-child { border-top: 0; }
 .og-no { min-width: 28px; font-size: 17px; font-variant-numeric: tabular-nums; }
 
-/* ── 넓은 화면(PC 브라우저) ── 휴대폰 화면은 그대로 두고, 1024px 이상에서만 배치를 바꾼다 */
+/* ── 넓은 화면(PC 브라우저) ── 휴대폰 화면은 그대로 두고, 640px(폴드를 펼친 폭)과 1024px(PC)에서 배치를 바꾼다 */
 .tabbar-brand { display: none; }
+/* 폴드를 펼친 폭부터(PC 포함): 아래 탭은 그대로 두고 화면을 꽉 채워 두 줄씩 */
+@media (min-width: 640px) {
+  .app { max-width: none; }
+
+  /* 입출고: 카드를 두 줄씩 */
+  .truck-list, .in-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+
+  /* RI 카드 두 줄씩 */
+  .ri-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+
+  /* 아래에서 올라오는 창 → 가운데 창 */
+  .sheet-backdrop { align-items: center; }
+  .sheet { max-width: 520px; border-radius: 16px; }
+
+  /* 달력: 칸이 넓으니 이름을 읽기 좋게 */
+  .cal-name, .cal-more, .cal-hol { font-size: 12px; }
+  .cal-d { font-size: 14px; }
+}
+/* 통계 요약 네 칸: 이보다 좁으면 칸 안의 글이 잘린다 */
+@media (min-width: 700px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
 @media (min-width: 1024px) {
   :root { --side-w: 216px; }
   /* 아래 탭 → 왼쪽 메뉴 */
@@ -412,25 +432,12 @@ body:has(.sheet-backdrop) { overflow: hidden; }
   .app[data-tab='검색'] .tab-page, .app[data-tab='올리기'] .tab-page, .app[data-tab='직원'] .tab-page { max-width: 760px; }
   .tab-page { min-height: 0; }
 
-  /* 입출고: 카드를 두 줄씩 */
-  .truck-list, .in-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+  .truck-list, .in-list, .ri-grid { column-gap: 16px; }
   .io-tabs, .todo { max-width: 620px; }
-
-  /* RI 카드 두 줄씩, 통계 요약 네 칸 */
-  .ri-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
-  .kpi-grid { grid-template-columns: repeat(4, 1fr); }
 
   /* 상세는 오른쪽 패널(목록이 그대로 보이게) */
   .detail { left: auto; width: min(600px, 100%); border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgb(0 0 0 / .12); }
   body:has(.detail) { overflow: auto; }
-
-  /* 아래에서 올라오는 창 → 가운데 창 */
-  .sheet-backdrop { align-items: center; }
-  .sheet { max-width: 520px; border-radius: 16px; }
-
-  /* 달력: 칸이 넓으니 이름을 읽기 좋게 */
-  .cal-name, .cal-more, .cal-hol { font-size: 12px; }
-  .cal-d { font-size: 14px; }
 }
 
 /* ═══ 확인할 일 먼저 ═══ 밝은 바탕에 둥근 카드, 노란색은 지금 봐야 할 것에만, 모양으로 읽는 컨테이너 상태.
