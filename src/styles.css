@@ -405,6 +405,11 @@ body:has(.sheet-backdrop) { overflow: hidden; }
   /* 입출고: 카드를 두 줄씩 */
   .truck-list, .in-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
 
+  /* 배차 전 출고(번호순): 한 상자 안에서 두 칸씩 */
+  .og-flat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .og-flat .og-card:nth-child(2) { border-top: 0; }
+  .og-flat .og-card:nth-child(even) { border-left: 1px solid var(--line); }
+
   /* RI 카드 두 줄씩 */
   .ri-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
 

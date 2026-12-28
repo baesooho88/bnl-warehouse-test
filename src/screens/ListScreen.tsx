@@ -15,6 +15,8 @@ import { TODOS, todosOf, type Todo } from '../lib/todo'
 import type { DayData } from '../storage/repository'
 
 type Filter = '입고' | '출고'
+type InKind = '컨테이너' | 'LCL'
+const kindOf = (x: Inbound): InKind => (x.port === 'LCL' ? 'LCL' : '컨테이너')
 const FILTER_KEY = 'io-filter' // 마지막에 본 쪽을 이 기기에 기억한다
 
 export function ListScreen(props: {
@@ -43,8 +45,12 @@ export function ListScreen(props: {
   }, [date, dataVersion])
 
   const inbound = data?.inbound ?? []
-  // LCL은 북항·신항 카드 아래로
-  const groups = useMemo(() => groupInbound(data?.inbound ?? []).sort((a, b) => Number(a[0].port === 'LCL') - Number(b[0].port === 'LCL')), [data])
+  const groups = useMemo(() => groupInbound(data?.inbound ?? []), [data])
+  // 입고는 컨테이너와 LCL을 나눠 본다. 고른 쪽이 없는 날은 있는 쪽을
+  const [wantKind, setWantKind] = useState<InKind>('컨테이너')
+  const kindCount = (k: InKind) => inbound.filter((x) => kindOf(x) === k).length
+  const kind: InKind = kindCount(wantKind) ? wantKind : wantKind === 'LCL' ? '컨테이너' : 'LCL'
+  const shown = inbound.filter((x) => kindOf(x) === kind)
 
   // 알림의 컨테이너가 이 날짜에 있으면: 그 카드로 내려가 컨테이너를 반짝인다(묶음이면 펼쳐 B/L까지). 없으면 데이터가 들어올 때 다시 본다.
   const [inPick, setInPick] = useState<{ date: string; st: ContainerStatus } | null>(null)
@@ -55,6 +61,7 @@ export function ListScreen(props: {
     if (!g) return
     onFocused?.()
     setFilter('입고')
+    setWantKind(kindOf(g[0]))
     if (g.length > 1) setOpen((s) => new Set(s).add(g[0].id))
     setInPick(null) // 골라 보던 상태에 가려지지 않게
     setFlash(focusCntr)
@@ -69,7 +76,7 @@ export function ListScreen(props: {
   }, [flash])
   const { statuses } = useContainerStatuses(inbound.map((x) => x.bl))
   // 입고 맨 위 칸: 컨테이너 상태별 대수. 누르면 그 상태의 컨테이너가 있는 카드만(다시 누르면 전체)
-  const states = containerStates(inbound, statuses)
+  const states = containerStates(shown, statuses)
   const inCounts = CONTAINER_STATUSES.map((st) => [st, [...states.values()].filter((x) => x === st).length] as const)
   const onlyIn = inPick?.date === date && inCounts.some(([st, n]) => st === inPick.st && n) ? inPick.st : null
   const outbound = data?.outbound ?? []
@@ -103,6 +110,13 @@ export function ListScreen(props: {
           {data !== null && !(filter === '입고' ? inbound : outbound).length && <p className="empty">이 날짜에는 {filter}가 없어요</p>}
           {filter === '입고' && inbound.length > 0 && (
             <>
+              {shown.length < inbound.length && (
+                <div className="filters" role="group" aria-label="입고 종류">
+                  {(['컨테이너', 'LCL'] as InKind[]).map((k) => (
+                    <button key={k} aria-pressed={kind === k} onClick={() => setWantKind(k)}>{k} {kindCount(k)}건</button>
+                  ))}
+                </div>
+              )}
               {states.size > 0 && (
                 <section className="todo" aria-label="컨테이너 입고 상태">
                   <h2>컨테이너 입고 상태</h2>
@@ -116,9 +130,9 @@ export function ListScreen(props: {
                   </div>
                 </section>
               )}
-              <p className="in-sum">북항 {inCount('북항')} · 신항 {inCount('신항')}{inCount('LCL') > 0 && ` · LCL ${inCount('LCL')}`} · 컨테이너 {states.size}대 · {tons(inbound.reduce((s, x) => s + (x.weightKg ?? 0), 0))}</p>
+              <p className="in-sum">{kind === 'LCL' ? `LCL ${shown.length}` : `북항 ${inCount('북항')} · 신항 ${inCount('신항')} · 컨테이너 ${states.size}대`} · {tons(shown.reduce((s, x) => s + (x.weightKg ?? 0), 0))}</p>
               <div className="in-list">
-                {groups.filter((g) => !onlyIn || g[0].containers.some((c) => states.get(c.no) === onlyIn)).map((g) => (g.length === 1
+                {groups.filter((g) => kindOf(g[0]) === kind && (!onlyIn || g[0].containers.some((c) => states.get(c.no) === onlyIn))).map((g) => (g.length === 1
                   ? <InboundCard key={g[0].id} item={g[0]} onOpen={onOpenIn} statuses={statuses} flash={flash} />
                   : <InboundGroupCard key={g[0].id} items={g} open={open.has(g[0].id)} onToggle={() => toggle(g[0].id)} onOpen={onOpenIn} statuses={statuses} flash={flash} />))}
               </div>
