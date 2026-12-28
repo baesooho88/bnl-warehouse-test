@@ -69,6 +69,16 @@ export async function fetchRiDay(client: SupabaseClient, date: string): Promise<
   }
 }
 
+/** 그날 작업표나 한 작업이 있는지 */
+export async function hasRi(client: SupabaseClient, date: string): Promise<boolean> {
+  const found = await Promise.all([
+    client.from('ri_items').select('bl').eq('base_date', date).limit(1),
+    client.from('ri_work').select('bl').eq('day', date).limit(1),
+  ])
+  for (const { error } of found) if (error) throw new Error(error.message)
+  return found.some(({ data }) => data!.length > 0)
+}
+
 /** 처음 열 날짜: 오늘 작업한 건이 있으면 오늘, 아니면 가장 최근 작업표 날짜(없으면 오늘) */
 export async function firstRiDate(client: SupabaseClient, today: string): Promise<string> {
   const { data, error } = await client.from('ri_work').select('bl').eq('day', today).limit(1)

@@ -1,7 +1,7 @@
 import { addDays, formatDay } from '../lib/dates'
 import { slideIn } from '../lib/swipe'
 
-/** step: 화살표로 넘길 날짜(입출고는 주말 건너뛰기). 없으면 하루씩. 📅로 고른 날짜는 그대로. */
+/** step: 화살표로 넘길 날짜(입출고·RI는 주말 건너뛰기). 없으면 하루씩. 📅로 고른 날짜는 그대로. */
 export function DateNav({ date, onChange, step }: { date: string; onChange: (d: string) => void; step?: (d: string, dir: 1 | -1) => Promise<string> }) {
   const go = (el: HTMLElement, dir: 1 | -1) => {
     if (!step) { onChange(addDays(date, dir)); slideIn(el, dir); return }

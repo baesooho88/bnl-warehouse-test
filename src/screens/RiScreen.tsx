@@ -8,8 +8,8 @@ import { saveProgress } from '../inspection/inspections'
 import { riTarget, setCount, STEPS, stepLabel, stepOf, undoLast, withTarget, type Progress } from '../inspection/progress'
 import { onRiChange } from '../inspection/ri'
 import { useInspections } from '../inspection/useInspections'
-import { fetchRiDay, firstRiDate, workLines, workSums, type RiWork } from '../inspection/work'
-import { addDays, formatMD, todayIso } from '../lib/dates'
+import { fetchRiDay, firstRiDate, hasRi, workLines, workSums, type RiWork } from '../inspection/work'
+import { formatMD, stepWorkday, todayIso } from '../lib/dates'
 import { mergeRiRows, riQty, riWms, type RiItem } from '../parsers/ri'
 import { supabase } from '../storage/cloud/supabase'
 
@@ -18,15 +18,18 @@ const time = (iso: string) => {
   return `${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+// 입출고처럼 토·일을 건너뛴다(그 주말에 작업표나 한 작업이 있으면 보여 줌, 인터넷이 끊겨 모르면 건너뜀)
+const stepRi = (d: string, dir: 1 | -1) => stepWorkday(d, dir, (x) => hasRi(supabase, x).catch(() => false))
+
 const WORK_ICONS = ['해체', 'RI', '재포장'] as const
 
 /** RI: 관리자가 올린 RI 작업표만(B/L 하나에 카드 하나). 박스해체 → 검사 → 재포장 진행은 B/L 단위라 날짜가 바뀌어도 이어지고, 모두에게 바로 반영된다(알림은 없음). 지난 작업표의 B/L은 마지막으로 작업한 날의 화면으로 옮겨 간다. */
 export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => void) | null } }) {
   const [date, setDate] = useState<string | null>(null)
   useEffect(() => {
-    swipeRef.current = (dir) => setDate((d) => d && addDays(d, dir))
+    swipeRef.current = (dir) => { if (date) void stepRi(date, dir).then(setDate) }
     return () => { swipeRef.current = null }
-  }, [swipeRef])
+  }, [swipeRef, date])
   const [data, setData] = useState<{ date: string; items: RiItem[]; work: RiWork[]; workRows: RiItem[] } | null>(null)
   const { progress, reload } = useInspections()
   // 저장 중이거나 막 저장한 B/L. '완료'가 보이는 동안은 카드를 제자리(wasDone)에 두고, 끝나면 옮긴다
@@ -159,7 +162,7 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
 
   return (
     <>
-      <DateNav date={date} onChange={setDate} />
+      <DateNav date={date} onChange={setDate} step={stepRi} />
       {(items.length > 0 || work.length > 0) && (
         <section className="todo" aria-label={`${day} 한 작업`}>
           <h2>{day} 한 작업</h2>

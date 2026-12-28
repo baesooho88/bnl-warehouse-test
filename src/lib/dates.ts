@@ -48,7 +48,7 @@ export function monthRange(now: Date): { from: string; to: string } {
 /** 토·일 */
 export const isWeekend = (iso: string) => [0, 6].includes(toUtc(iso).getUTCDay())
 
-/** 입출고 하루 넘기기: 주말은 기본적으로 건너뛰고, 그 주말에 자료가 있을 때만 멈춘다 */
+/** 입출고·RI 하루 넘기기: 주말은 기본적으로 건너뛰고, 그 주말에 자료가 있을 때만 멈춘다 */
 export async function stepWorkday(iso: string, dir: 1 | -1, hasData: (d: string) => Promise<boolean>): Promise<string> {
   let d = addDays(iso, dir)
   while (isWeekend(d) && !(await hasData(d))) d = addDays(d, dir)
