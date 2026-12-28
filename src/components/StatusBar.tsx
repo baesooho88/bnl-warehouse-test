@@ -31,15 +31,14 @@ export function StatusBar(props: {
 
   const { status } = props
   const last = status.lastSyncedAt
+  // 평소에는 비워 두고, 옛 자료를 보고 있을 수 있을 때만 알린다
   const text = !online
     ? `오프라인 · ${last ? `마지막 동기화 ${localDay(last)} ${hm(last)}` : '아직 받은 데이터 없음'}`
-    : status.state === 'syncing' ? '동기화 중…'
-    : status.state === 'error' ? '동기화 실패'
-    : last ? `최신 · ${hm(last)} 동기화` : '연결됨'
+    : status.state === 'error' ? '동기화 실패' : ''
 
   return (
     <div className={`statusbar ${!online ? 'offline' : status.state}`}>
-      <img src={`${import.meta.env.BASE_URL}logo.png`} alt="BNL" width={80} height={30} />
+      <b>(주)부산신항로지텍</b>
       <span role="status">{text}</span>
       {online && status.state === 'error' && <button className="link" onClick={props.onRetry}>다시 시도</button>}
       <button className="menu-btn" aria-label="메뉴" aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
