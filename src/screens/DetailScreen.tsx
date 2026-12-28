@@ -12,6 +12,7 @@ import { destsOf, seqsOf, timesOf } from '../components/OutboundGroups'
 import { isUrgent, needsInspection } from '../lib/urgent'
 import { inspectLabel } from '../inspection/progress'
 import { useInspections } from '../inspection/useInspections'
+import { PUSH_HOLD } from '../push/push'
 
 // bls: 같은 컨테이너에 실린 B/L들(혼재). 상태를 바꾸면 모두 함께 바뀐다.
 export type Detail = { kind: 'in'; item: Inbound; bls?: string[] } | { kind: 'out'; item: Outbound } | { kind: 'truck'; group: DispatchGroup }
@@ -214,7 +215,7 @@ function ContainerTable({ x, bls, canEdit }: { x: Inbound; bls: string[]; canEdi
     try {
       await setStatus(supabase, bls, no, status)
       reload()
-      if (status === '반입됨') {
+      if (status === '반입됨' && !PUSH_HOLD) {
         const { error } = await supabase.functions.invoke('notify', { body: { kind: 'container', date: x.baseDate, containers: [no], status } })
         if (error) setMessage('상태는 바꿨지만 알림을 보내지 못했어요')
       }

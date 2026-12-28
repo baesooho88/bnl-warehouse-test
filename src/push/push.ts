@@ -1,7 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-export const pushSupported = () =>
+/** 알림 잠시 멈춤(2026-12-29 사용자 요청: 지금은 혼자 써서). false로 바꾸면 알림 켜기 화면과 반입 알림이 함께 돌아온다. */
+export const PUSH_HOLD: boolean = true
+
+const browserSupports = () =>
   typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+
+export const pushSupported = () => !PUSH_HOLD && browserSupports()
 
 const toKey = (base64url: string) => {
   const pad = '='.repeat((4 - (base64url.length % 4)) % 4)
@@ -26,7 +31,7 @@ export async function subscribePush(client: SupabaseClient, vapidKey: string): P
 /** 이 폰의 구독을 해제하고 목록에서 지운다. 실패해도 조용히 넘어간다(로그아웃을 막지 않게). */
 export async function unsubscribePush(client: SupabaseClient): Promise<void> {
   try {
-    if (!pushSupported()) return
+    if (!browserSupports()) return // 멈춘 동안에도 로그아웃하면 전에 등록한 구독은 지운다
     const reg = await navigator.serviceWorker.getRegistration()
     const sub = await reg?.pushManager.getSubscription()
     if (!sub) return
