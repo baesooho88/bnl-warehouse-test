@@ -1,15 +1,22 @@
+import type { Range } from 'xlsx'
 import type { CellValue, Inbound, Port } from '../domain/types'
 import { formatVehicles } from './dispatch'
-import { findHeaderRow } from './grid'
+import { findHeaderRow, headerIndex } from './grid'
 import { rowReader } from './rowReader'
 
-export function parseInboundSheet(grid: CellValue[][], port: Port, baseDate: string, now: Date): Inbound[] {
+/** merges: 시트의 병합 범위. LCL에서 차량 칸이 여러 줄로 병합된 B/L들은 같은 차(truck = 병합이 시작하는 줄 번호) */
+export function parseInboundSheet(grid: CellValue[][], port: Port, baseDate: string, now: Date, merges: Range[] = []): Inbound[] {
   const h = findHeaderRow(grid)
   if (h < 0) return []
   const read = rowReader(grid[h], now)
   const result: Inbound[] = []
+  const vehicleCol = headerIndex(grid[h]).get('차량') ?? -1
+  const truckOf = (r: number) => {
+    const m = merges.find((m) => m.s.c <= vehicleCol && vehicleCol <= m.e.c && m.s.r <= r && r <= m.e.r && m.s.r < m.e.r)
+    return m ? String(m.s.r + 1) : null
+  }
 
-  for (const row of grid.slice(h + 1)) {
+  for (const [i, row] of grid.slice(h + 1).entries()) {
     const r = read(row)
     const bl = r.text(['B/LNO.', 'B/LNO.및적출국'])
     const item = r.text(['품명'])
@@ -27,6 +34,7 @@ export function parseInboundSheet(grid: CellValue[][], port: Port, baseDate: str
       appendTo(prev, container, note)
       continue
     }
+    const vehicles = port === 'LCL' ? formatVehicles(r.text(['차량'])) : null
     result.push({
       id: `${port}|${baseDate}|${result.length}`,
       port,
@@ -44,7 +52,7 @@ export function parseInboundSheet(grid: CellValue[][], port: Port, baseDate: str
       containers: container ? [container] : [],
       destination: r.text(['도착지']),
       note,
-      ...(port === 'LCL' && { cargo: r.text(['구분']), vehicles: formatVehicles(r.text(['차량'])) }),
+      ...(port === 'LCL' && { cargo: r.text(['구분']), vehicles, truck: vehicles && truckOf(h + 1 + i) }),
       raw: r.raw,
     })
   }

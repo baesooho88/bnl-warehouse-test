@@ -48,10 +48,10 @@ export function parseWorkbook(data: ArrayBuffer | Uint8Array, fileName: string, 
       const port = portOfKind(kind)
       // 탭을 복사하면 '12.22 (2)'처럼 같은 날짜 시트가 생긴다: 아직 안 고친 똑같은 건은 버리고 id 번호를 이어 간다
       const before = result.inbound.filter((x) => x.port === port && x.baseDate === baseDate)
-      const body = (x: Inbound) => JSON.stringify({ ...x, id: '' })
+      const body = (x: Inbound) => JSON.stringify({ ...x, id: '', truck: null })
       const seen = new Set(before.map(body))
-      const list = parseInboundSheet(grid, port, baseDate, now).filter((x) => !seen.has(body(x)))
-        .map((x, n) => ({ ...x, id: `${port}|${baseDate}|${before.length + n}` }))
+      const list = parseInboundSheet(grid, port, baseDate, now, wb.Sheets[sheetName]['!merges']).filter((x) => !seen.has(body(x)))
+        .map((x, n) => ({ ...x, id: `${port}|${baseDate}|${before.length + n}`, ...(x.truck && { truck: `${sheetName}:${x.truck}` }) }))
       result.inbound.push(...list)
       result.sheets.push({ kind, sheetName, baseDate, status: 'ok', count: list.length })
     }

@@ -47,6 +47,10 @@ export function seqLabel(seqs: number[]): string {
   return out.join(', ')
 }
 
+/** '11T×1 · 25T×1' → 2대, '4대' → 4대 */
+export const truckCount = (vehicles: string) =>
+  vehicles.split(' · ').reduce((s, v) => s + Number(v.match(/×(\d+)$|^(\d+)대$/)?.slice(1).find(Boolean) ?? 1), 0)
+
 /**
  * '8T×1 · 5T×1' → 차량마다 모양과 색. 모양: 1T 이하 🛻 픽업, 8T까지 🚚 화물차, 그 이상·트레일러 🚛 대형.
  * 색(tone): t1 회색 · t5(2.5~5T) 파랑 · t8 초록 · t11 주황 · t25(15T 이상) 빨강 · ttr(트레일러 등) 보라

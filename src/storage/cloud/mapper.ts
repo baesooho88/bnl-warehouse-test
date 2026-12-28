@@ -20,6 +20,7 @@ export interface InboundRow {
   note: string | null
   cargo?: string | null
   vehicles?: string | null
+  truck?: string | null
   raw: Record<string, string>
 }
 
@@ -55,14 +56,14 @@ export interface OutboundRow {
 export const toInboundRow = (x: Inbound): InboundRow => ({
   id: x.id, port: x.port, base_date: x.baseDate, arrival_date: x.arrivalDate, vessel: x.vessel, bl: x.bl,
   item: x.item, qty: x.qty, weight_kg: x.weightKg, cbm: x.cbm, hull: x.hull, po: x.po, terminal: x.terminal,
-  containers: x.containers, destination: x.destination, note: x.note, cargo: x.cargo ?? null, vehicles: x.vehicles ?? null, raw: x.raw,
+  containers: x.containers, destination: x.destination, note: x.note, cargo: x.cargo ?? null, vehicles: x.vehicles ?? null, truck: x.truck ?? null, raw: x.raw,
 })
 
 export const fromInboundRow = (r: InboundRow): Inbound => ({
   id: r.id, port: r.port, baseDate: r.base_date, arrivalDate: r.arrival_date, vessel: r.vessel, bl: r.bl,
   item: r.item, qty: r.qty, weightKg: r.weight_kg, cbm: r.cbm, hull: r.hull, po: r.po, terminal: r.terminal,
   containers: r.containers ?? [], destination: r.destination, note: r.note,
-  ...(r.port === 'LCL' && { cargo: r.cargo ?? null, vehicles: r.vehicles ?? null }), raw: r.raw ?? {},
+  ...(r.port === 'LCL' && { cargo: r.cargo ?? null, vehicles: r.vehicles ?? null, truck: r.truck ?? null }), raw: r.raw ?? {},
 })
 
 export const toOutboundRow = (x: Outbound): OutboundRow => ({

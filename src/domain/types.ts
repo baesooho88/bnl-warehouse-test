@@ -34,6 +34,7 @@ export interface Inbound {
   note: string | null // 비고
   cargo?: string | null // LCL만: 구분(항공·LCL·역보세·TOT·내국). 컨테이너 대신 화물차로 들어오기도 한다
   vehicles?: string | null // LCL만: 차량('5T×1 · 25T×1', '4대')
+  truck?: string | null // LCL만: 차량 칸이 병합된(같은 차에 실린) B/L끼리 같은 값. 혼자면 없음
   raw: Record<string, string> // 숫자/날짜 변환 실패 시 원문
 }
 

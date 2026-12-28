@@ -33,5 +33,6 @@ test('LCL 파일: 날짜 시트만 입고-LCL로, 구분·차량을 읽고, 예�
     ['LCL', '2026-12-03', 'TESTLCL003', '역보세', '5T×1 · 25T×1', 0],
     ['LCL', '2026-12-03', 'TESTLCL004', 'TOT', '4대', 0],
   ])
+  expect(r.inbound.map((x) => x.truck)).toEqual(['12.3:4', '12.3:4', null, null]) // 병합된 차량 칸만 같은 차
   expect(r.inbound[2]).toMatchObject({ item: '테스트 밸브', qty: 9, weightKg: 23106, hull: '6067', arrivalDate: '2026-06-21', note: '역보세 / 5,6번' })
 })

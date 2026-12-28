@@ -129,7 +129,7 @@ function InboundBody({ x, bls, canEdit }: { x: Inbound; bls: string[]; canEdit: 
         ['비고', <WithPhones text={x.note} />],
       ]} />
       {x.port !== 'LCL' && <h2>컨테이너 {x.containers.length}대</h2>}
-      {bls.length > 1 && <p className="hint">같은 컨테이너에 B/L {bls.length}건이 실려 있어요{canEdit && ' — 상태를 바꾸면 모두 함께 바뀌어요'}</p>}
+      {bls.length > 1 && <p className="hint">같은 {x.port === 'LCL' ? '차' : '컨테이너'}에 B/L {bls.length}건이 실려 있어요{canEdit && x.port !== 'LCL' && ' — 상태를 바꾸면 모두 함께 바뀌어요'}</p>}
       {x.containers.length > 0 && (
         <ContainerTable x={x} bls={bls} canEdit={canEdit} />
       )}

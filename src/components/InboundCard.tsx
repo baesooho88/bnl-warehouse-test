@@ -1,7 +1,7 @@
 import type { Inbound } from '../domain/types'
 import { CONTAINER_STATUSES, statusKey, type ContainerStatus } from '../inbound/containerStatus'
 import { containerStates } from '../lib/inboundGroups'
-import { vehicleChips } from '../lib/outboundGroups'
+import { truckCount, vehicleChips } from '../lib/outboundGroups'
 import { isUrgent } from '../lib/urgent'
 import { kg, tons } from './format'
 import { Expand } from './motion'
@@ -59,6 +59,11 @@ function CntrList({ list, flash }: { list: { no: string; st: ContainerStatus }[]
   )
 }
 
+const VehicleList = ({ vehicles }: { vehicles: string }) => (
+  <div className="cntr-list">{vehicleChips(vehicles).map((c, i) => <span key={i} className={`og-veh ${c.tone}`}>{c.icon} {c.label}</span>)}</div>
+)
+const lclMeta = (x: Inbound) => [x.hull && `호선 ${x.hull}`, x.qty !== null && `${x.qty}개`, x.weightKg !== null && kg(x.weightKg)].filter(Boolean).join(' · ')
+
 /** LCL: 컨테이너 번호 대신 구분(항공·역보세 등)과 차량. 구분이 'LCL'이면 배지는 'LCL'만. */
 function LclCard({ item, onOpen }: { item: Inbound; onOpen: (x: Inbound) => void }) {
   const urgent = isUrgent(item.note)
@@ -72,11 +77,9 @@ function LclCard({ item, onOpen }: { item: Inbound; onOpen: (x: Inbound) => void
             <b className="bl">{item.bl}</b>
           </div>
           <div className="item">{item.item ?? '(품명 없음)'}</div>
-          <div className="meta">{[item.hull && `호선 ${item.hull}`, item.qty !== null && `${item.qty}개`, item.weightKg !== null && kg(item.weightKg)].filter(Boolean).join(' · ')}</div>
+          <div className="meta">{lclMeta(item)}</div>
         </div>
-        {item.vehicles && (
-          <div className="cntr-list">{vehicleChips(item.vehicles).map((c, i) => <span key={i} className={`og-veh ${c.tone}`}>{c.icon} {c.label}</span>)}</div>
-        )}
+        {item.vehicles && <VehicleList vehicles={item.vehicles} />}
       </div>
       {item.note && <div className="note-box"><b>비고</b> {item.note}</div>}
     </button>
@@ -110,34 +113,36 @@ export function InboundCard({ item, onOpen, statuses, flash }: { item: Inbound; 
 }
 
 /**
- * 혼재: 같은 컨테이너에 실린 B/L 여러 건을 카드 하나로 접는다. 펼치면 B/L마다 한 줄(누르면 상세).
+ * 혼재: 같은 컨테이너(LCL은 같은 차)에 실린 B/L 여러 건을 카드 하나로 접는다. 펼치면 B/L마다 한 줄(누르면 상세).
  * 컨테이너 색은 B/L 중 가장 덜 진행된 상태(하나라도 입고예정이면 입고예정).
  */
 export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flash }: {
   items: Inbound[]; open: boolean; onToggle: () => void; onOpen: (x: Inbound, bls: string[]) => void; statuses?: Map<string, ContainerStatus>; flash?: string | null
 }) {
   const first = items[0]
+  const lcl = first.port === 'LCL'
+  const cargos = [...new Set(items.flatMap((x) => (x.cargo && x.cargo !== 'LCL' ? [x.cargo] : [])))]
   const bls = items.map((x) => x.bl)
   const urgent = items.some((x) => isUrgent(x.note))
   const names = [...new Set(items.map((x) => x.item ?? '(품명 없음)'))]
   const hulls = [...new Set(items.flatMap((x) => (x.hull ? [x.hull] : [])))]
   const list = [...containerStates(items, statuses ?? new Map())].map(([no, st]) => ({ no, st }))
   return (
-    <section id={`in-${first.id}`} className={`card in in-group${urgent ? ' urgent' : ''}`}>
+    <section id={`in-${first.id}`} className={`card in in-group${lcl ? ' lcl' : ''}${urgent ? ' urgent' : ''}`}>
       <button className="in-group-head" aria-expanded={open} onClick={onToggle}>
         <div className="card-row">
           <div className="card-main">
             <div className="top">
               <span className="og-arrow" aria-hidden>{open ? '▼' : '▶'}</span>
               {urgent && <span className="badge urgent">★ 긴급</span>}
-              <span className="badge in">입고·{first.port}</span>
-              <b className="bl">같은 컨테이너 B/L {items.length}건</b>
+              {lcl ? <span className="badge lcl">{['LCL', ...cargos].join('·')}</span> : <span className="badge in">입고·{first.port}</span>}
+              <b className="bl">{lcl ? `차량 ${truckCount(first.vehicles ?? '')}대에` : '같은 컨테이너'} B/L {items.length}건</b>
             </div>
             <div className="item">{names[0]}{names.length > 1 && ` 외 ${names.length - 1}종`}</div>
-            <div className="meta">{[hulls.length && `호선 ${hulls.join('·')}`, containerTypes(first.containers), tons(items.reduce((s, x) => s + (x.weightKg ?? 0), 0))].filter(Boolean).join(' · ')}</div>
-            <CntrSummary sts={list.map((c) => c.st)} />
+            <div className="meta">{[hulls.length > 0 && `호선 ${hulls.slice(0, 3).join('·')}${hulls.length > 3 ? ` 외 ${hulls.length - 3}` : ''}`, containerTypes(first.containers), tons(items.reduce((s, x) => s + (x.weightKg ?? 0), 0))].filter(Boolean).join(' · ')}</div>
+            {list.length > 0 && <CntrSummary sts={list.map((c) => c.st)} />}
           </div>
-          <CntrList list={list} flash={flash} />
+          {lcl ? <VehicleList vehicles={first.vehicles ?? ''} /> : <CntrList list={list} flash={flash} />}
         </div>
       </button>
       <Expand open={open}>{items.map((x) => (
@@ -146,7 +151,7 @@ export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flas
             {isUrgent(x.note) && <span className="badge urgent">긴급</span>}
             <b className="og-item">{x.bl || '-'}</b>
           </span>
-          <span className="og-line2">{x.item ?? '(품명 없음)'} · {kg(x.weightKg)}</span>
+          <span className="og-line2">{x.item ?? '(품명 없음)'} · {lcl ? lclMeta(x) : kg(x.weightKg)}{lcl && x.note && <span className="og-note">비고 {x.note}</span>}</span>
           <span className="og-chev" aria-hidden>›</span>
         </button>
       ))}</Expand>

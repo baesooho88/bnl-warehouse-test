@@ -338,6 +338,8 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .in-group { padding: 0; overflow: hidden; }
 .in-group-head { display: block; width: 100%; padding: 12px 14px; border: 0; background: none; color: inherit; text-align: left; }
 .in-group .og-row { padding-left: 14px; }
+.in-group-head .bl { font-family: inherit; }
+.og-note { display: block; color: var(--text); }
 
 .badge.inspect { background: #fff3bf; color: #7a5a00; }
 @media (prefers-color-scheme: dark) { .badge.inspect { background: #4a3b00; color: #ffe08a; } }
