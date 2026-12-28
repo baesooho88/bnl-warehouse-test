@@ -404,15 +404,18 @@ body:has(.sheet-backdrop) { overflow: hidden; }
   .app { max-width: none; }
 
   /* 입출고: 카드를 두 줄씩 */
-  .truck-list, .in-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+  .truck-list, .in-list, .ri-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .truck-list > .truck, .in-list > .card, .ri-grid > .card { margin-bottom: 0; }
+  /* 나란한 두 카드는 키를 맞춘다(내용은 위에서부터). 펼친 묶음 옆 카드만 제 키 그대로 */
+  .in-list > .card:not(.in-group), .ri-grid > .card { display: flex; flex-direction: column; }
+  .in-list > :nth-child(odd):has(.expand.open) + *, .in-list > :nth-child(odd):has(+ * .expand.open) { align-self: start; }
+  .ri-grid .ri-steps { margin-top: auto; padding-top: 12px; }
+  .todo .todo-grid { gap: 12px; }
 
   /* 배차 전 출고(번호순): 한 상자 안에서 두 칸씩 */
   .og-flat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .og-flat .og-card:nth-child(2) { border-top: 0; }
   .og-flat .og-card:nth-child(even) { border-left: 1px solid var(--line); }
-
-  /* RI 카드 두 줄씩 */
-  .ri-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
 
   /* 아래에서 올라오는 창 → 가운데 창 */
   .sheet-backdrop { align-items: center; }
@@ -437,9 +440,6 @@ body:has(.sheet-backdrop) { overflow: hidden; }
   .app { max-width: 1280px; margin: 0 0 0 var(--side-w); padding: 0 32px 40px; }
   .app[data-tab='검색'] .tab-page, .app[data-tab='올리기'] .tab-page, .app[data-tab='직원'] .tab-page { max-width: 760px; }
   .tab-page { min-height: 0; }
-
-  .truck-list, .in-list, .ri-grid { column-gap: 16px; }
-  .io-tabs, .todo { max-width: 620px; }
 
   /* 상세는 오른쪽 패널(목록이 그대로 보이게) */
   .detail { left: auto; width: min(600px, 100%); border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgb(0 0 0 / .12); }
@@ -616,7 +616,7 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .tabbar .pill::before { content: ''; position: absolute; top: calc(50% - 25px); left: calc(50% - 24px); width: 48px; height: 29px; border-radius: 999px; background: var(--in-soft); }
 .tabbar button { transition: color .2s; }
 @media (min-width: 1024px) { .tabbar .pill { border-radius: 8px; background: rgb(0 0 0 / .22); } .tabbar .pill::before { display: none; } }
-.filters.has-pill { position: relative; }
+.filters.has-pill { position: relative; isolation: isolate; } /* 안의 겹침 순서가 밖(날짜 줄)으로 새지 않게 */
 .filters.has-pill .pill { border-radius: 7px; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .18); z-index: 1; }
 .filters.has-pill button { transition: color .2s; }
 .filters.has-pill button[aria-pressed='true'] { position: relative; z-index: 2; background: transparent; color: var(--text); }
