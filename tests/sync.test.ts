@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
 import { describe, expect, test } from 'vitest'
 import type { Inbound, Kind } from '../src/domain/types'
 import { parseWorkbook } from '../src/parsers/workbook'
@@ -56,6 +57,22 @@ describe('createSync', () => {
     expect(remote.calls.fetchAll).toBe(before.all)
     expect(remote.calls.fetchDays - before.days).toBe(2) // 출고 1회 + 북항 1회
     expect((await local.getSyncState()).lastLogId).toBe(4)
+  })
+
+  test('옛 버전 앱이 받아 둔 사본은 새 버전에서 한 번 전체를 다시 받는다(옛 버전이 버린 새 칸을 채우게)', async () => {
+    const { remote, local, sync } = await setup()
+    await upload(remote, '입고-신항')
+    await sync.syncOnce()
+    const db = await new Dexie(`sync-${n - 1}`).open() // 옛 버전이 남긴 모양: 위치는 최신, 자료에는 새 칸이 없음
+    await db.table('meta').clear()
+    await db.table('meta').put({ key: 'sync', value: { lastLogId: 1, lastSyncedAt: null } })
+    await db.table('inbound').toCollection().modify({ item: null })
+    db.close()
+    await sync.syncOnce()
+    expect(remote.calls.fetchAll).toBe(2)
+    expect((await local.getRange('2000-01-01', '2999-12-31')).inbound.some((x) => x.item)).toBe(true)
+    await sync.syncOnce()
+    expect(remote.calls.fetchAll).toBe(2) // 그 뒤로는 바뀐 것만
   })
 
   test('실패하면 로컬과 기록 번호는 그대로, 다음 번에 반영', async () => {

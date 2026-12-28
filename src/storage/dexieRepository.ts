@@ -44,6 +44,9 @@ function coverageOf(dates: string[]): Coverage | null {
   return uniq.length ? { from: uniq[0], to: uniq[uniq.length - 1], days: uniq.length } : null
 }
 
+// 서버에서 받는 칸이 늘면 이름을 바꾼다: 옛 버전 앱이 새 칸을 버리고 저장한 사본을 새 버전에서 한 번 전체 다시 받게
+const SYNC_KEY = 'sync-truck'
+
 export function createDexieRepository(dbName = 'bnl-warehouse'): LocalRepository {
   const db = new Dexie(dbName) as DB
   db.version(1).stores({
@@ -92,12 +95,12 @@ export function createDexieRepository(dbName = 'bnl-warehouse'): LocalRepository
     },
 
     async getSyncState() {
-      const row = await db.meta.get('sync')
+      const row = await db.meta.get(SYNC_KEY)
       return (row?.value as SyncState | undefined) ?? { lastLogId: 0, lastSyncedAt: null }
     },
 
     async setSyncState(s) {
-      await db.meta.put({ key: 'sync', value: s })
+      await db.meta.put({ key: SYNC_KEY, value: s })
     },
 
     async clearAll() {
