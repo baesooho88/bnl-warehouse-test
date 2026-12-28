@@ -3,7 +3,7 @@ import { VacationSheet } from '../components/VacationSheet'
 import { todayIso } from '../lib/dates'
 import { slideIn } from '../lib/swipe'
 import { supabase } from '../storage/cloud/supabase'
-import { cellSummary, dayEntries, monthOf, shiftMonth, weekdayGrid } from '../vacation/calendar'
+import { dayEntries, monthOf, shiftMonth, weekdayGrid } from '../vacation/calendar'
 import { fetchMonth, onVacationChange, recentNames, type Vacation } from '../vacation/vacations'
 
 const WEEK = ['월', '화', '수', '목', '금'] // 토·일은 쓰지 않아 뺐다
@@ -95,14 +95,12 @@ export function CalendarScreen({ canEdit, swipeRef }: { canEdit: boolean; swipeR
           {weekdayGrid(ym).flat().map((d, i) => {
             if (!d) return <div key={`x${i}`} className="cal-cell blank" />
             const list = byDate.get(d) ?? []
-            const { shown, more } = cellSummary(dayEntries(list))
             const holiday = holidays.get(d)
             return (
               <button key={d} className={`cal-cell${d === today ? ' today' : ''}`} onClick={() => setOpenDate(d)}>
                 <span className={`cal-d${holiday ? ' sun' : ''}`}>{+d.slice(8)}</span>
                 {holiday && <span className="cal-hol">{holiday}</span>}
-                {shown.map((v) => <span key={v.id} className={`cal-name ${typeClass(v.type)}`}>{v.type === '일정' && v.time ? `${shortTime(v.time)} ` : ''}{v.name}</span>)}
-                {more > 0 && <span className="cal-more">+{more}</span>}
+                {dayEntries(list).map((v) => <span key={v.id} className={`cal-name ${typeClass(v.type)}`}>{v.type === '일정' && v.time ? `${shortTime(v.time)} ` : ''}{v.name}</span>)}
               </button>
             )
           })}
