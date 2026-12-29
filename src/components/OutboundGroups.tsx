@@ -6,6 +6,7 @@ import { inspectLabel, type ProgressMap } from '../inspection/progress'
 import { kg, tons } from './format'
 import { Icon } from './icons'
 import { Odometer } from './motion'
+import { TruckIcon } from './TruckIcon'
 
 export const seqsOf = (items: Outbound[]) => seqLabel(items.flatMap((x) => (x.seq === null ? [] : [x.seq])))
 export const timesOf = (items: Outbound[]) => [...new Set(items.flatMap((x) => (x.gateTime ? [x.gateTime] : [])))].join('·')
@@ -61,11 +62,14 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress }: {
       const chips = vehicleChips(g.vehicles)
       return (
         <button key={g.key} className="truck" onClick={() => onOpenTruck(g)}>
-          <span className={`truck-disc og-veh ${chips[0]?.tone ?? 't1'}`} aria-hidden>{chips[0]?.icon ?? '✓'}</span>
+          <span className="truck-tiles">
+            {chips.map((c, i) => <span key={i} className={`truck-tile ${c.tone}`}><TruckIcon tone={c.tone} /><b>{c.label.replace(/×1$/, '')}</b></span>)}
+            {!chips.length && <span className="truck-tile t0 gone" aria-hidden>✓</span>}
+          </span>
           <span className="truck-main">
             <span className="truck-top">
               <b className="og-seqs">{seqsOf(g.items)}</b>
-              <span className="truck-veh">{[g.vehicles || '배차 전 출발', timesOf(g.items)].filter(Boolean).join(', ')}</span>
+              <span className="truck-veh">{[!chips.length && '배차 전 출발', timesOf(g.items)].filter(Boolean).join(', ')}</span>
             </span>
             <span className="truck-line">{line(itemsOf(g.items), '종')}</span>
             <span className="truck-line truck-dest">{line(destsOf(g.items), '곳')}<span>· {g.items.length}건 · {tons(g.weightKg)}</span></span>

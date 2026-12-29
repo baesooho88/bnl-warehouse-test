@@ -10,6 +10,7 @@ import { onRiChange } from '../inspection/ri'
 import { useInspections } from '../inspection/useInspections'
 import { fetchRiDay, firstRiDate, hasRi, workLines, workSums, type RiWork } from '../inspection/work'
 import { formatMD, stepWorkday, todayIso } from '../lib/dates'
+import { riDay } from '../lib/dayMemory'
 import { mergeRiRows, riQty, riWms, type RiItem } from '../parsers/ri'
 import { supabase } from '../storage/cloud/supabase'
 
@@ -25,11 +26,12 @@ const WORK_ICONS = ['해체', 'RI', '재포장'] as const
 
 /** RI: 관리자가 올린 RI 작업표만(B/L 하나에 카드 하나). 박스해체 → 검사 → 재포장 진행은 B/L 단위라 날짜가 바뀌어도 이어지고, 모두에게 바로 반영된다(알림은 없음). 지난 작업표의 B/L은 마지막으로 작업한 날의 화면으로 옮겨 간다. */
 export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => void) | null } }) {
-  const [date, setDate] = useState<string | null>(null)
+  const [date, setDate] = useState(riDay.kept)
+  const changeDate = useCallback((d: string) => { riDay.keep(d); setDate(d) }, [])
   useEffect(() => {
-    swipeRef.current = (dir) => { if (date) void stepRi(date, dir).then(setDate) }
+    swipeRef.current = (dir) => { if (date) void stepRi(date, dir).then(changeDate) }
     return () => { swipeRef.current = null }
-  }, [swipeRef, date])
+  }, [swipeRef, date, changeDate])
   const [data, setData] = useState<{ date: string; items: RiItem[]; work: RiWork[]; workRows: RiItem[] } | null>(null)
   const { progress, reload } = useInspections()
   // 저장 중이거나 막 저장한 B/L. '완료'가 보이는 동안은 카드를 제자리(wasDone)에 두고, 끝나면 옮긴다
@@ -162,7 +164,7 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
 
   return (
     <>
-      <DateNav date={date} onChange={setDate} step={stepRi} />
+      <DateNav date={date} onChange={changeDate} step={stepRi} />
       {(items.length > 0 || work.length > 0) && (
         <section className="todo" aria-label={`${day} 한 작업`}>
           <h2>{day} 한 작업</h2>

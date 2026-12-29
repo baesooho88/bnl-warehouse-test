@@ -281,7 +281,8 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .og-seqs::after { content: '번'; font-size: 13px; font-weight: 600; margin-left: 1px; }
 .og-veh { font-weight: 700; white-space: nowrap; font-size: 16px; padding: 1px 8px; border-radius: 999px; }
 .og-veh.none { color: var(--out); padding: 0; }
-.og-veh.t1 { background: #e9ecef; color: #343a40; }
+.og-veh.tlb { background: #d3f0f3; color: #0b5a65; }
+.og-veh.t0, .og-veh.t1 { background: #e9ecef; color: #343a40; }
 .og-veh.t5 { background: #dbe9ff; color: #1a4fa3; }
 .og-veh.t8 { background: #d8f3dc; color: #1b6b35; }
 .og-veh.t11 { background: #ffe8cc; color: #a34a00; }
@@ -378,7 +379,8 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 
 /* 어두운 화면: 차량 칩을 밝은 파스텔 대신 어두운 바탕 + 밝은 글자로 */
 @media (prefers-color-scheme: dark) {
-  .og-veh.t1 { background: #2d3238; color: #d0d5db; }
+  .og-veh.tlb { background: #12363b; color: #7fdbe6; }
+  .og-veh.t0, .og-veh.t1 { background: #2d3238; color: #d0d5db; }
   .og-veh.t5 { background: #1a2d4d; color: #9cc2ff; }
   .og-veh.t8 { background: #173322; color: #7fd99a; }
   .og-veh.t11 { background: #3d2a12; color: #ffc27a; }
@@ -598,7 +600,24 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 
 /* 차량 카드 */
 .truck { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; margin-bottom: 8px; text-align: left; border-radius: var(--r); background: var(--surface); color: var(--text); }
-.truck-disc { width: 48px; height: 48px; padding: 0; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; font-size: 24px; }
+/* 차량 그림: 차종마다 색과 모양이 다르다. 차종이 여럿이면 칸을 나눠 다 보여 준다 */
+.truck-tiles { align-self: stretch; width: 88px; flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; }
+.truck-tile { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 8px; color: #fff; }
+.truck-tile b { font-size: 14px; line-height: 1; white-space: nowrap; }
+.truck-tile .truck-icon { width: 44px; min-width: 0; }
+.truck-tile:only-child { flex-direction: column; gap: 8px; }
+.truck-tile:only-child b { font-size: 21px; }
+.truck-tile:only-child .truck-icon { width: 78px; }
+.truck-tile.t0, .truck-tile.t1 { background: #56616d; }
+.truck-tile.t5 { background: #1a56b0; }
+.truck-tile.t8 { background: #1b7a3d; }
+.truck-tile.t11 { background: #b84e00; }
+.truck-tile.t25 { background: #b42318; }
+.truck-tile.ttr { background: #6a35b5; }
+.truck-tile.tlb { background: #0b6b78; }
+.truck-tile.gone { background: var(--bg); color: var(--muted); font-size: 26px; }
+.truck-icon { display: block; fill: currentColor; }
+.og-veh .truck-icon { display: inline-block; width: 40px; vertical-align: -2px; }
 .truck-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; word-break: keep-all; overflow-wrap: anywhere; }
 .truck-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0 10px; }
 .truck-top .og-seqs { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

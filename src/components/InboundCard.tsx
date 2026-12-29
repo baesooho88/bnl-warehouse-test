@@ -3,6 +3,7 @@ import type { Inbound } from '../domain/types'
 import { CONTAINER_STATUSES, type ContainerStatus } from '../inbound/containerStatus'
 import { containerStates } from '../lib/inboundGroups'
 import { truckCount, vehicleChips } from '../lib/outboundGroups'
+import { TruckIcon } from './TruckIcon'
 import { isUrgent } from '../lib/urgent'
 import { kg, tons } from './format'
 import { Expand } from './motion'
@@ -95,7 +96,7 @@ function StoreButton({ list, onStore }: { list: { st: ContainerStatus }[]; onSto
 interface CntrProps { statuses: Map<string, ContainerStatus>; flash?: string | null; onOpenCntrs: () => void; onStore?: (status: ContainerStatus) => Promise<string> }
 
 const VehicleList = ({ vehicles }: { vehicles: string }) => (
-  <div className="cntr-list">{vehicleChips(vehicles).map((c, i) => <span key={i} className={`og-veh ${c.tone}`}>{c.icon} {c.label}</span>)}</div>
+  <div className="cntr-list">{vehicleChips(vehicles).map((c, i) => <span key={i} className={`og-veh ${c.tone}`}><TruckIcon tone={c.tone} /> {c.label}</span>)}</div>
 )
 const lclMeta = (x: Inbound) => [x.hull && `호선 ${x.hull}`, x.qty !== null && `${x.qty}개`, x.weightKg !== null && kg(x.weightKg)].filter(Boolean).join(' · ')
 

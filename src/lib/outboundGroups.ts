@@ -51,17 +51,16 @@ export function seqLabel(seqs: number[]): string {
 export const truckCount = (vehicles: string) =>
   vehicles.split(' · ').reduce((s, v) => s + Number(v.match(/×(\d+)$|^(\d+)대$/)?.slice(1).find(Boolean) ?? 1), 0)
 
-/**
- * '8T×1 · 5T×1' → 차량마다 모양과 색. 모양: 1T 이하 🛻 픽업, 8T까지 🚚 화물차, 그 이상·트레일러 🚛 대형.
- * 색(tone): t1 회색 · t5(2.5~5T) 파랑 · t8 초록 · t11 주황 · t25(15T 이상) 빨강 · ttr(트레일러 등) 보라
- */
-export function vehicleChips(vehicles: string): { label: string; icon: string; tone: string }[] {
+/** tone: 그림과 색. t1·t5(2.5~5T)·t8·t11·t25(15T 이상)·ttr(트레일러)·tlb(LB)·t0(차종 모름) */
+export interface Vehicle { label: string; tone: 't0' | 't1' | 't5' | 't8' | 't11' | 't25' | 'ttr' | 'tlb' }
+
+/** '8T×1 · 5T×1' → 차량마다 그림과 색 */
+export function vehicleChips(vehicles: string): Vehicle[] {
   return vehicles.split(' · ').filter(Boolean).map((label) => {
-    if (/대$/.test(label)) return { label, icon: '🚚', tone: 't1' } // LCL '4대': 차종 모름
+    if (/대$/.test(label) || label.startsWith('-')) return { label, tone: 't0' } // LCL '4대'
+    if (label.startsWith('LB')) return { label, tone: 'tlb' }
     const ton = parseFloat(label)
-    if (Number.isNaN(ton)) return { label, icon: '🚛', tone: 'ttr' }
-    const icon = ton <= 1 ? '🛻' : ton <= 8 ? '🚚' : '🚛'
-    const tone = ton <= 1 ? 't1' : ton <= 5 ? 't5' : ton <= 8 ? 't8' : ton <= 11 ? 't11' : 't25'
-    return { label, icon, tone }
+    if (Number.isNaN(ton)) return { label, tone: 'ttr' }
+    return { label, tone: ton <= 1 ? 't1' : ton <= 5 ? 't5' : ton <= 8 ? 't8' : ton <= 11 ? 't11' : 't25' }
   })
 }
