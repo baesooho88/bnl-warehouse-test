@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addDays, daysBetween, formatDay, formatMD, monthRange, todayIso, weekRange } from '../src/lib/dates'
+import { addDays, daysBetween, formatDay, formatMD, monthRange, todayIso, weekRange, keptDate, pickedDate } from '../src/lib/dates'
 
 const now = new Date(2026, 10, 5) // 목요일
 
@@ -32,4 +32,12 @@ test('입출고 날짜 넘기기: 토·일은 건너뛰되, 그 주말에 자료
   const satHas = async (d: string) => d === '2026-12-05'
   expect(await stepWorkday('2026-12-04', 1, satHas)).toBe('2026-12-05') // 토요일 입고가 있으면 보여 준다
   expect(await stepWorkday('2026-12-07', -1, satHas)).toBe('2026-12-05')
+})
+
+test('고른 날짜: 지난 날짜는 다음 날에도 그대로, 그날의 오늘을 골랐으면 다음 날 새 오늘을 따라간다', () => {
+  expect(keptDate(pickedDate('2026-12-24', '2026-12-29'), '2026-12-29')).toBe('2026-12-24')
+  expect(keptDate(pickedDate('2026-12-24', '2026-12-29'), '2026-12-30')).toBe('2026-12-24')
+  expect(keptDate(pickedDate('2026-12-29', '2026-12-29'), '2026-12-29')).toBe('2026-12-29')
+  expect(keptDate(pickedDate('2026-12-29', '2026-12-29'), '2026-12-30')).toBeNull()
+  expect(keptDate(null, '2026-12-29')).toBeNull()
 })

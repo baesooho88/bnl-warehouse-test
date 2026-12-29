@@ -9,6 +9,7 @@ import { Odometer } from './motion'
 
 export const seqsOf = (items: Outbound[]) => seqLabel(items.flatMap((x) => (x.seq === null ? [] : [x.seq])))
 export const timesOf = (items: Outbound[]) => [...new Set(items.flatMap((x) => (x.gateTime ? [x.gateTime] : [])))].join('·')
+const itemsOf = (items: Outbound[]) => [...new Set(items.map((x) => x.item ?? '(품명 없음)'))]
 export const destsOf = (items: Outbound[]) => [...new Set(items.map((x) => x.destination ?? '도착지 없음'))]
 
 /** 맨 위 두 칸: 상차 전에 확인할 일의 건수. 누르면 그 일이 있는 것만 본다(다시 누르면 전체) */
@@ -52,6 +53,10 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress }: {
         </span>
       )
     }
+    // 카드 크기를 모두 같게: 줄마다 한 줄씩만(전부는 누르면 상세에). 비고·표시 줄은 그날 하나라도 있으면 모든 카드에 자리를 둔다
+    const all = groupByDispatch(items)
+    const extra = all.some((s) => s.groups.some((g) => g.note || badges(g.items)))
+    const line = (names: string[], unit: string) => <><span className="cut">{names[0]}</span>{names.length > 1 && <span>외 {names.length - 1}{unit}</span>}</>
     const card = (g: DispatchGroup) => {
       const chips = vehicleChips(g.vehicles)
       return (
@@ -62,15 +67,15 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress }: {
               <b className="og-seqs">{seqsOf(g.items)}</b>
               <span className="truck-veh">{[g.vehicles || '배차 전 출발', timesOf(g.items)].filter(Boolean).join(', ')}</span>
             </span>
-            {g.note && <span className="truck-note">{g.note}</span>}
-            <span className="truck-dest">{destsOf(g.items).join(', ')} · <span>{g.items.length}건 · {tons(g.weightKg)}</span></span>
-            {badges(g.items)}
+            <span className="truck-line">{line(itemsOf(g.items), '종')}</span>
+            <span className="truck-line truck-dest">{line(destsOf(g.items), '곳')}<span>· {g.items.length}건 · {tons(g.weightKg)}</span></span>
+            {extra && <span className="truck-line truck-extra">{badges(g.items)}{g.note && <span className="cut">{g.note}</span>}</span>}
           </span>
         </button>
       )
     }
     // 확인할 일을 골랐으면 그 일이 있는 차만(차 안의 다른 건도 함께 보인다)
-    const sections = groupByDispatch(items)
+    const sections = all
       .map((s) => ({ ...s, groups: only ? s.groups.filter((g) => g.items.some((x) => todos(x).includes(only))) : s.groups }))
       .filter((s) => s.groups.length)
     return (

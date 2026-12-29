@@ -54,3 +54,11 @@ export async function stepWorkday(iso: string, dir: 1 | -1, hasData: (d: string)
   while (isWeekend(d) && !(await hasData(d))) d = addDays(d, dir)
   return d
 }
+
+/** 보려고 고른 날짜를 고른 날과 함께 적어 둔다('날짜|고른 날') */
+export const pickedDate = (date: string, today: string) => `${date}|${today}`
+/** 적어 둔 날짜를 계속 보여 줄지. 지난 날짜는 그대로 두고, 그날의 '오늘'을 고른 것이면 다음 날에는 새 오늘을 따라간다(null) */
+export function keptDate(picked: string | null, today: string): string | null {
+  const [date, on] = picked?.split('|') ?? []
+  return date && (date !== on || on === today) ? date : null
+}

@@ -465,6 +465,8 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .statusbar.error span, .statusbar.offline span { color: var(--urgent); }
 .datenav { margin: 0 calc(-1 * var(--gutter)); padding: 6px var(--gutter) 10px; }
 .datenav .arrow { border-color: transparent; background: transparent; font-size: 16px; }
+.datenav .today { min-width: 56px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 16px; font-weight: 600; }
+.datenav .today:disabled { background: none; border-color: transparent; color: var(--muted); }
 .menu-btn { border-color: transparent; background: transparent; }
 .summary { border-radius: var(--r); }
 
@@ -598,14 +600,17 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .truck { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; margin-bottom: 8px; text-align: left; border-radius: var(--r); background: var(--surface); color: var(--text); }
 .truck-disc { width: 48px; height: 48px; padding: 0; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; font-size: 24px; }
 .truck-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; word-break: keep-all; overflow-wrap: anywhere; }
-.truck-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; }
-.truck-top .og-seqs { white-space: normal; }
+.truck-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0 10px; }
+.truck-top .og-seqs { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .truck-top .og-seqs:empty::after { content: '번호 없음'; }
-.truck-veh { font-weight: 600; font-size: 16.5px; }
-.truck-note { font-size: 16px; font-weight: 500; }
-.truck-dest { font-size: 16px; color: var(--muted); }
-.truck-dest span { white-space: nowrap; }
-.truck-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.truck-veh { flex-shrink: 0; max-width: 68%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 16.5px; }
+.truck-line { display: flex; align-items: center; gap: 5px; height: 25px; font-size: 16px; white-space: nowrap; }
+.truck-line > * { flex-shrink: 0; }
+.truck-line > .cut { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.truck-dest { color: var(--muted); }
+.truck-extra { height: 28px; }
+.truck-badges { display: flex; gap: 6px; }
+.truck-item { display: block; font-size: 15px; color: var(--muted); word-break: break-word; }
 
 /* 차량 상세 */
 .truck-alert { margin: 4px 0 10px; padding: 14px 16px 8px; border-radius: var(--r); background: var(--signal); color: #13213A; }
@@ -617,6 +622,7 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .truck-stop { margin-bottom: 10px; padding: 12px 16px 4px; border-radius: var(--r); background: var(--surface); }
 .detail .truck-stop h2 { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-size: 16px; color: var(--text); }
 .truck-stop h2 b { white-space: nowrap; }
+.truck-stop button { padding: 7px 0; }
 .truck-stop button + button { border-top: 1px solid var(--line); }
 
 /* ═══ 움직임 ═══ 부품은 components/motion.tsx. 짧게, 맨 아래에서 '동작 줄이기'면 모두 끈다 */
