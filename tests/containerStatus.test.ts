@@ -21,4 +21,8 @@ test('setStatus: (B/L, 번호)로 덮어쓰기', async () => {
   sent.length = 0
   await setStatus(client, ['B1', 'B2', 'B1'], 'C1', '반입됨') // 혼재: 같은 컨테이너의 B/L 모두
   expect((sent[0] as unknown[][])[0]).toEqual([{ bl: 'B1', container_no: 'C1', status: '반입됨' }, { bl: 'B2', container_no: 'C1', status: '반입됨' }])
+  sent.length = 0
+  await setStatus(client, 'B1', ['C1', 'C2', 'C1'], '반입됨') // 반입: B/L의 컨테이너 모두를 한 번의 저장으로
+  expect(sent).toHaveLength(1)
+  expect((sent[0] as unknown[][])[0]).toEqual([{ bl: 'B1', container_no: 'C1', status: '반입됨' }, { bl: 'B1', container_no: 'C2', status: '반입됨' }])
 })

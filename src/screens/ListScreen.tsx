@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DateNav } from '../components/DateNav'
 import { Odometer, SlidePill } from '../components/motion'
 import { tons } from '../components/format'
+import { ContainerSheet } from '../components/ContainerSheet'
 import { CNTR_CLASS, InboundCard, InboundGroupCard, SHORT } from '../components/InboundCard'
 import { containerStates, groupInbound } from '../lib/inboundGroups'
 import { CONTAINER_STATUSES, type ContainerStatus } from '../inbound/containerStatus'
@@ -10,6 +11,8 @@ import { useInspections } from '../inspection/useInspections'
 import { OutboundGroups, TodoTiles } from '../components/OutboundGroups'
 import type { Inbound, Outbound } from '../domain/types'
 import { repo } from '../repo'
+import { PUSH_HOLD } from '../push/push'
+import { supabase } from '../storage/cloud/supabase'
 import type { DispatchGroup } from '../lib/outboundGroups'
 import { TODOS, todosOf, type Todo } from '../lib/todo'
 import type { DayData } from '../storage/repository'
@@ -31,6 +34,7 @@ export function ListScreen(props: {
   dataVersion: number
   focusCntr?: string | null // 알림으로 연 컨테이너
   onFocused?: () => void
+  canEdit: boolean // 컨테이너 입고·반입을 누를 수 있는가
 }) {
   const { date, dataVersion, focusCntr, onFocused, onOpenIn } = props
   const [data, setData] = useState<DayData | null>(null)
@@ -74,7 +78,26 @@ export function ListScreen(props: {
     const t = setTimeout(() => setFlash(null), 4000)
     return () => clearTimeout(t)
   }, [flash])
-  const { statuses } = useContainerStatuses(inbound.map((x) => x.bl))
+  const { statuses, ready, change } = useContainerStatuses(inbound.map((x) => x.bl))
+  const canEdit = props.canEdit && ready
+  /** 저장하고, 화면에 보일 문제를 돌려준다(없으면 ''). 반입됨이면 직원들에게 알린다(입고됨은 알림 없음). */
+  const save = async (g: Inbound[], nos: string[], status: ContainerStatus) => {
+    try {
+      await change(g.map((x) => x.bl), nos, status)
+    } catch {
+      return '저장하지 못했어요. 인터넷을 확인해 주세요'
+    }
+    if (status !== '반입됨' || PUSH_HOLD) return ''
+    const { error } = await supabase.functions.invoke('notify', { body: { kind: 'container', date, containers: nos, status } })
+    return error ? '반입은 저장했지만 알림을 보내지 못했어요' : ''
+  }
+  const [cntrsOf, setCntrsOf] = useState<string | null>(null) // 컨테이너 창을 연 카드
+  const closeCntrs = useCallback(() => setCntrsOf(null), [])
+  const sheet = groups.find((g) => g[0].id === cntrsOf)
+  const cntrProps = (g: Inbound[]) => ({
+    statuses, flash, onOpenCntrs: () => setCntrsOf(g[0].id),
+    onStore: canEdit ? (st: ContainerStatus) => save(g, [...containerStates(g, statuses).keys()], st) : undefined,
+  })
   // 입고 맨 위 칸: 컨테이너 상태별 대수. 누르면 그 상태의 컨테이너가 있는 카드만(다시 누르면 전체)
   const states = containerStates(shown, statuses)
   const inCounts = CONTAINER_STATUSES.map((st) => [st, [...states.values()].filter((x) => x === st).length] as const)
@@ -133,8 +156,8 @@ export function ListScreen(props: {
               <p className="in-sum">{kind === 'LCL' ? `LCL ${shown.length}` : `북항 ${inCount('북항')} · 신항 ${inCount('신항')} · 컨테이너 ${states.size}대`} · {tons(shown.reduce((s, x) => s + (x.weightKg ?? 0), 0))}</p>
               <div className="in-list">
                 {groups.filter((g) => kindOf(g[0]) === kind && (!onlyIn || g[0].containers.some((c) => states.get(c.no) === onlyIn))).map((g) => (g.length === 1
-                  ? <InboundCard key={g[0].id} item={g[0]} onOpen={onOpenIn} statuses={statuses} flash={flash} />
-                  : <InboundGroupCard key={g[0].id} items={g} open={open.has(g[0].id)} onToggle={() => toggle(g[0].id)} onOpen={onOpenIn} statuses={statuses} flash={flash} />))}
+                  ? <InboundCard key={g[0].id} item={g[0]} onOpen={onOpenIn} {...cntrProps(g)} />
+                  : <InboundGroupCard key={g[0].id} items={g} open={open.has(g[0].id)} onToggle={() => toggle(g[0].id)} onOpen={onOpenIn} {...cntrProps(g)} />))}
               </div>
             </>
           )}
@@ -146,6 +169,7 @@ export function ListScreen(props: {
           )}
         </>
       )}
+      {sheet && <ContainerSheet items={sheet} statuses={statuses} waiting={props.canEdit && !ready} onChange={canEdit ? (no, st) => save(sheet, [no], st) : undefined} onClose={closeCntrs} />}
     </>
   )
 }

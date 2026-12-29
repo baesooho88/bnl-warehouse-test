@@ -1,7 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { CONTAINER_STATUSES, setStatus, statusKey, type ContainerStatus } from '../inbound/containerStatus'
-import { useContainerStatuses } from '../inbound/useContainerStatuses'
-import { supabase } from '../storage/cloud/supabase'
 import { kg, num, tons } from '../components/format'
 import type { Inbound, Outbound } from '../domain/types'
 import { formatMD, todayIso } from '../lib/dates'
@@ -12,9 +9,8 @@ import { destsOf, seqsOf, timesOf } from '../components/OutboundGroups'
 import { isUrgent, needsInspection } from '../lib/urgent'
 import { inspectLabel } from '../inspection/progress'
 import { useInspections } from '../inspection/useInspections'
-import { PUSH_HOLD } from '../push/push'
 
-// bls: 같은 컨테이너에 실린 B/L들(혼재). 상태를 바꾸면 모두 함께 바뀐다.
+// bls: 같은 컨테이너에 실린 B/L들(혼재)
 export type Detail = { kind: 'in'; item: Inbound; bls?: string[] } | { kind: 'out'; item: Outbound } | { kind: 'truck'; group: DispatchGroup }
 
 function WithPhones({ text }: { text: string | null }) {
@@ -42,7 +38,7 @@ function Fields({ rows }: { rows: [string, React.ReactNode][] }) {
 const d = (iso: string | null) => (iso ? `${iso} (${formatMD(iso)})` : '-')
 
 /** depth: 몇 번째로 겹쳐 연 상세인지(차량 1 → 그 안의 한 건 2). 뒤로가기 한 번에 맨 위 하나만 닫힌다 */
-export function DetailScreen({ detail, depth, onClose, onOpenOut, canEdit = false }: { detail: Detail; depth: number; onClose: (depth: number) => void; onOpenOut: (x: Outbound) => void; canEdit?: boolean }) {
+export function DetailScreen({ detail, depth, onClose, onOpenOut }: { detail: Detail; depth: number; onClose: (depth: number) => void; onOpenOut: (x: Outbound) => void }) {
   // 휴대폰 뒤로가기 버튼으로도 닫히게 한다
   useEffect(() => {
     // StrictMode(개발 모드)에서 effect가 두 번 돌아도 기록은 한 번만 쌓는다
@@ -78,7 +74,7 @@ export function DetailScreen({ detail, depth, onClose, onOpenOut, canEdit = fals
         <strong>{detail.kind === 'in' ? `입고·${detail.item.port}` : detail.kind === 'truck' ? [seqsOf(detail.group.items) && `${seqsOf(detail.group.items)}번`, detail.group.vehicles || '배차 전 출발'].filter(Boolean).join(', ') : '출고'}</strong>
       </header>
       <div className="body">
-        {detail.kind === 'in' ? <InboundBody x={detail.item} bls={detail.bls ?? [detail.item.bl]} canEdit={canEdit} /> : detail.kind === 'truck' ? <TruckBody g={detail.group} onOpen={onOpenOut} /> : <OutboundBody x={detail.item} />}
+        {detail.kind === 'in' ? <InboundBody x={detail.item} bls={detail.bls ?? [detail.item.bl]} /> : detail.kind === 'truck' ? <TruckBody g={detail.group} onOpen={onOpenOut} /> : <OutboundBody x={detail.item} />}
         {Object.keys(raw).length > 0 && (
           <>
             <h2>원문 (변환하지 못한 값)</h2>
@@ -113,7 +109,7 @@ function Hero({ no, label, title, tags, cells }: { no?: React.ReactNode; label: 
   )
 }
 
-function InboundBody({ x, bls, canEdit }: { x: Inbound; bls: string[]; canEdit: boolean }) {
+function InboundBody({ x, bls }: { x: Inbound; bls: string[] }) {
   return (
     <>
       <Hero label={<span className="mono">{x.bl}</span>} title={x.item ?? '(품명 없음)'}
@@ -130,9 +126,9 @@ function InboundBody({ x, bls, canEdit }: { x: Inbound; bls: string[]; canEdit: 
         ['비고', <WithPhones text={x.note} />],
       ]} />
       {x.port !== 'LCL' && <h2>컨테이너 {x.containers.length}대</h2>}
-      {bls.length > 1 && <p className="hint">같은 {x.port === 'LCL' ? '차' : '컨테이너'}에 B/L {bls.length}건이 실려 있어요{canEdit && x.port !== 'LCL' && ' — 상태를 바꾸면 모두 함께 바뀌어요'}</p>}
+      {bls.length > 1 && <p className="hint">같은 {x.port === 'LCL' ? '차' : '컨테이너'}에 B/L {bls.length}건이 실려 있어요</p>}
       {x.containers.length > 0 && (
-        <ContainerTable x={x} bls={bls} canEdit={canEdit} />
+        <ContainerTable x={x} />
       )}
     </>
   )
@@ -198,10 +194,8 @@ function TruckBody({ g, onOpen }: { g: DispatchGroup; onOpen: (x: Outbound) => v
   )
 }
 
-/** 컨테이너별 상태. 관리자는 바꿀 수 있고, 반입됨으로 바꾸면 직원들에게 알림을 보낸다(입고됨은 알림 없음). */
-function ContainerTable({ x, bls, canEdit }: { x: Inbound; bls: string[]; canEdit: boolean }) {
-  const { statuses, reload } = useContainerStatuses([x.bl])
-  const [message, setMessage] = useState('')
+/** 컨테이너 번호와 부두 조회. 입고·반입은 목록 화면에서 누른다 */
+function ContainerTable({ x }: { x: Inbound }) {
   const [tip, setTip] = useState('')
   const link = terminalLink(x.terminal)
   // 부두 조회 화면은 번호를 미리 넣어 열 수 없어서, 번호를 복사해 두고 연다
@@ -210,39 +204,19 @@ function ContainerTable({ x, bls, canEdit }: { x: Inbound; bls: string[]; canEdi
     window.open(link!.url, '_blank', 'noopener')
     setTip(`${no} 번호를 복사했어요. ${link!.name} 화면의 컨테이너 번호 칸에 붙여 넣어 조회하세요`)
   }
-  async function change(no: string, status: ContainerStatus) {
-    setMessage('')
-    try {
-      await setStatus(supabase, bls, no, status)
-      reload()
-      if (status === '반입됨' && !PUSH_HOLD) {
-        const { error } = await supabase.functions.invoke('notify', { body: { kind: 'container', date: x.baseDate, containers: [no], status } })
-        if (error) setMessage('상태는 바꿨지만 알림을 보내지 못했어요')
-      }
-    } catch {
-      setMessage('저장하지 못했어요. 인터넷을 확인해 주세요')
-    }
-  }
   return (
     <>
       <table className="containers">
-        <thead><tr><th>#</th><th>번호</th><th>구분</th><th>상태</th></tr></thead>
+        <thead><tr><th>#</th><th>번호</th><th>구분</th></tr></thead>
         <tbody>
-          {x.containers.map((c, i) => {
-            const st = statuses.get(statusKey(x.bl, c.no)) ?? '입고예정'
-            return (
-              <tr key={i}>
-                <td>{i + 1}</td><td>{link ? <button className="link cntr-link" onClick={() => lookup(c.no)} aria-label={`${c.no} ${link.name}에서 조회`}>{c.no} ↗</button> : c.no}</td><td>{c.type ?? '-'}</td>
-                <td>{canEdit
-                  ? <select aria-label={`${c.no} 상태`} value={st} onChange={(e) => void change(c.no, e.target.value as ContainerStatus)}>{CONTAINER_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
-                  : st}</td>
-              </tr>
-            )
-          })}
+          {x.containers.map((c, i) => (
+            <tr key={i}>
+              <td>{i + 1}</td><td>{link ? <button className="link cntr-link" onClick={() => lookup(c.no)} aria-label={`${c.no} ${link.name}에서 조회`}>{c.no} ↗</button> : c.no}</td><td>{c.type ?? '-'}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
       {link && <p className="hint" role="status">{tip || `컨테이너 번호를 누르면 ${link.name} 조회 화면이 열려요`}</p>}
-      {message && <p className="sheet-msg" role="alert">{message}</p>}
     </>
   )
 }

@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import type { Inbound } from '../domain/types'
-import { CONTAINER_STATUSES, statusKey, type ContainerStatus } from '../inbound/containerStatus'
+import { CONTAINER_STATUSES, type ContainerStatus } from '../inbound/containerStatus'
 import { containerStates } from '../lib/inboundGroups'
 import { truckCount, vehicleChips } from '../lib/outboundGroups'
 import { isUrgent } from '../lib/urgent'
@@ -59,6 +60,40 @@ function CntrList({ list, flash }: { list: { no: string; st: ContainerStatus }[]
   )
 }
 
+/** 지게차용: 카드 오른쪽 컨테이너 칸 전체가 버튼 하나. 누르면 컨테이너 창이 열린다 */
+function CntrOpen({ list, flash, onClick }: { list: { no: string; st: ContainerStatus }[]; flash?: string | null; onClick: () => void }) {
+  const arrived = list.filter((c) => c.st !== '입고예정').length
+  return (
+    <button className="cntr-open" onClick={onClick} aria-label={`컨테이너 ${list.length}대 중 ${arrived}대 입고, 컨테이너 창 열기`}>
+      <CntrList list={list} flash={flash} />
+      <span className="cntr-open-go">입고 {arrived}/{list.length} ›</span>
+    </button>
+  )
+}
+
+/** 컨테이너가 모두 입고됐을 때만 보인다. 반입은 카드(B/L)째로 한 번에 */
+function StoreButton({ list, onStore }: { list: { st: ContainerStatus }[]; onStore: (status: ContainerStatus) => Promise<string> }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  if (!list.length || list.some((c) => c.st === '입고예정')) return null
+  const stored = list.every((c) => c.st === '반입됨')
+  const press = async () => {
+    if (stored && !window.confirm('반입을 되돌릴까요?')) return
+    setBusy(true)
+    setMessage(await onStore(stored ? '입고됨' : '반입됨'))
+    setBusy(false)
+  }
+  return (
+    <div className="store">
+      <button className={`btn${stored ? ' stored' : ' primary'}`} disabled={busy} onClick={() => void press()}>{busy ? '저장 중…' : stored ? '✓ 반입됨' : '반입하기'}</button>
+      {message && <p className="sheet-msg" role="alert">{message}</p>}
+    </div>
+  )
+}
+
+/** 컨테이너가 있는 카드가 함께 받는 것. onStore가 없으면(권한 없음) 반입 버튼도 없다 */
+interface CntrProps { statuses: Map<string, ContainerStatus>; flash?: string | null; onOpenCntrs: () => void; onStore?: (status: ContainerStatus) => Promise<string> }
+
 const VehicleList = ({ vehicles }: { vehicles: string }) => (
   <div className="cntr-list">{vehicleChips(vehicles).map((c, i) => <span key={i} className={`og-veh ${c.tone}`}>{c.icon} {c.label}</span>)}</div>
 )
@@ -86,15 +121,15 @@ function LclCard({ item, onOpen }: { item: Inbound; onOpen: (x: Inbound) => void
   )
 }
 
-export function InboundCard({ item, onOpen, statuses, flash }: { item: Inbound; onOpen: (x: Inbound) => void; statuses?: Map<string, ContainerStatus>; flash?: string | null }) {
+export function InboundCard({ item, onOpen, statuses, flash, onOpenCntrs, onStore }: { item: Inbound; onOpen: (x: Inbound) => void } & CntrProps) {
   if (item.port === 'LCL') return <LclCard item={item} onOpen={onOpen} />
   const urgent = isUrgent(item.note)
   // 상태는 칩 색(회색 입고예정 · 파랑 입고됨 · 초록 ✓ 반입됨)과 아래 개수 줄로
-  const list = item.containers.map((c) => ({ no: c.no, st: statuses?.get(statusKey(item.bl, c.no)) ?? ('입고예정' as const) }))
+  const list = [...containerStates([item], statuses)].map(([no, st]) => ({ no, st }))
   return (
-    <button id={`in-${item.id}`} className={`card in${urgent ? ' urgent' : ''}`} onClick={() => onOpen(item)}>
+    <section id={`in-${item.id}`} className={`card in split${urgent ? ' urgent' : ''}`}>
       <div className="card-row">
-        <div className="card-main">
+        <button className="card-main card-open" onClick={() => onOpen(item)}>
           <div className="top">
             {urgent && <span className="badge urgent">★ 긴급</span>}
             <span className="badge in">입고·{item.port}</span>
@@ -104,11 +139,12 @@ export function InboundCard({ item, onOpen, statuses, flash }: { item: Inbound; 
           {/* 무슨 컨테이너가 몇 개 오는지 */}
           <div className="meta">{[item.hull && `호선 ${item.hull}`, containerTypes(item.containers)].filter(Boolean).join(' · ')}</div>
           {list.length > 0 && <CntrSummary sts={list.map((c) => c.st)} />}
-        </div>
-        {list.length > 0 && <CntrList list={list} flash={flash} />}
+        </button>
+        {list.length > 0 && <CntrOpen list={list} flash={flash} onClick={onOpenCntrs} />}
       </div>
       {item.note && <div className="note-box"><b>비고</b> {item.note}</div>}
-    </button>
+      {onStore && <StoreButton list={list} onStore={onStore} />}
+    </section>
   )
 }
 
@@ -116,9 +152,9 @@ export function InboundCard({ item, onOpen, statuses, flash }: { item: Inbound; 
  * 혼재: 같은 컨테이너(LCL은 같은 차)에 실린 B/L 여러 건을 카드 하나로 접는다. 펼치면 B/L마다 한 줄(누르면 상세).
  * 컨테이너 색은 B/L 중 가장 덜 진행된 상태(하나라도 입고예정이면 입고예정).
  */
-export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flash }: {
-  items: Inbound[]; open: boolean; onToggle: () => void; onOpen: (x: Inbound, bls: string[]) => void; statuses?: Map<string, ContainerStatus>; flash?: string | null
-}) {
+export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flash, onOpenCntrs, onStore }: {
+  items: Inbound[]; open: boolean; onToggle: () => void; onOpen: (x: Inbound, bls: string[]) => void
+} & CntrProps) {
   const first = items[0]
   const lcl = first.port === 'LCL'
   const cargos = [...new Set(items.flatMap((x) => (x.cargo && x.cargo !== 'LCL' ? [x.cargo] : [])))]
@@ -126,11 +162,11 @@ export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flas
   const urgent = items.some((x) => isUrgent(x.note))
   const names = [...new Set(items.map((x) => x.item ?? '(품명 없음)'))]
   const hulls = [...new Set(items.flatMap((x) => (x.hull ? [x.hull] : [])))]
-  const list = [...containerStates(items, statuses ?? new Map())].map(([no, st]) => ({ no, st }))
+  const list = [...containerStates(items, statuses)].map(([no, st]) => ({ no, st }))
   return (
     <section id={`in-${first.id}`} className={`card in in-group${lcl ? ' lcl' : ''}${urgent ? ' urgent' : ''}`}>
-      <button className="in-group-head" aria-expanded={open} onClick={onToggle}>
-        <div className="card-row">
+      <div className="card-row">
+        <button className="in-group-head card-main" aria-expanded={open} onClick={onToggle}>
           <div className="card-main">
             <div className="top">
               <span className="og-arrow" aria-hidden>{open ? '▼' : '▶'}</span>
@@ -142,9 +178,10 @@ export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flas
             <div className="meta">{[hulls.length > 0 && `호선 ${hulls.slice(0, 3).join('·')}${hulls.length > 3 ? ` 외 ${hulls.length - 3}` : ''}`, containerTypes(first.containers), tons(items.reduce((s, x) => s + (x.weightKg ?? 0), 0))].filter(Boolean).join(' · ')}</div>
             {list.length > 0 && <CntrSummary sts={list.map((c) => c.st)} />}
           </div>
-          {lcl ? <VehicleList vehicles={first.vehicles ?? ''} /> : <CntrList list={list} flash={flash} />}
-        </div>
-      </button>
+          {lcl && <VehicleList vehicles={first.vehicles ?? ''} />}
+        </button>
+        {list.length > 0 && <CntrOpen list={list} flash={flash} onClick={onOpenCntrs} />}
+      </div>
       <Expand open={open}>{items.map((x) => (
         <button key={x.id} className="og-row" onClick={() => onOpen(x, bls)}>
           <span className="og-line1">
@@ -155,6 +192,7 @@ export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flas
           <span className="og-chev" aria-hidden>›</span>
         </button>
       ))}</Expand>
+      {onStore && <StoreButton list={list} onStore={onStore} />}
     </section>
   )
 }

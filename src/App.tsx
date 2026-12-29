@@ -211,7 +211,7 @@ export default function App() {
       {current === '입출고' && (
         <ListScreen date={date} onDateChange={changeDate} stepDate={stepDate} onOpenIn={openIn} onOpenOut={openOut} onOpenTruck={openTruck}
           onGoUpload={() => goTab(role === 'admin' ? '올리기' : '입출고')} canUpload={role === 'admin'} dataVersion={dataVersion}
-          focusCntr={focusCntr} onFocused={focused} />
+          focusCntr={focusCntr} onFocused={focused} canEdit={can('container')} />
       )}
       {current === 'RI' && <RiScreen swipeRef={swipeTo} />}
       {current === '검색' && <SearchScreen />}
@@ -220,7 +220,7 @@ export default function App() {
       {current === '올리기' && role === 'admin' && <UploadScreen onDataChanged={dataChanged} dataVersion={dataVersion} />}
       {current === '직원' && role === 'admin' && <StaffScreen />}
       </div>
-      {details.map((d, i) => <DetailScreen key={i} depth={i + 1} detail={d} onClose={closeDetail} onOpenOut={openInTruck} canEdit={can('container')} />)}
+      {details.map((d, i) => <DetailScreen key={i} depth={i + 1} detail={d} onClose={closeDetail} onOpenOut={openInTruck} />)}
       <TabBar tabs={tabs} tab={current} onChange={goTab} />
     </div>
   )
