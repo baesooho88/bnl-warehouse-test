@@ -602,22 +602,21 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .truck { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; margin-bottom: 8px; text-align: left; border-radius: var(--r); background: var(--surface); color: var(--text); }
 /* 차량 그림: 차종마다 색과 모양이 다르다. 차종이 여럿이면 칸을 나눠 다 보여 준다 */
 .truck-tiles { align-self: stretch; width: 88px; flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; }
-.truck-tile { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 8px; color: #fff; }
-.truck-tile b { font-size: 14px; line-height: 1; white-space: nowrap; }
-.truck-tile .truck-icon { width: 44px; min-width: 0; }
-.truck-tile:only-child { flex-direction: column; gap: 8px; }
-.truck-tile:only-child b { font-size: 21px; }
-.truck-tile:only-child .truck-icon { width: 78px; }
-.truck-tile.t0, .truck-tile.t1 { background: #56616d; }
-.truck-tile.t5 { background: #1a56b0; }
-.truck-tile.t8 { background: #1b7a3d; }
-.truck-tile.t11 { background: #b84e00; }
-.truck-tile.t25 { background: #b42318; }
-.truck-tile.ttr { background: #6a35b5; }
-.truck-tile.tlb { background: #0b6b78; }
-.truck-tile.gone { background: var(--bg); color: var(--muted); font-size: 26px; }
-.truck-icon { display: block; fill: currentColor; }
-.og-veh .truck-icon { display: inline-block; width: 40px; vertical-align: -2px; }
+.truck-tile { flex: 1; min-height: 0; padding: 0 3px; display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: 10px; }
+.truck-tile b { font-size: 14.5px; line-height: 1; white-space: nowrap; }
+.truck-tile:only-child { flex-direction: column; gap: 7px; }
+.truck-tile:only-child b { font-size: 22px; }
+.truck-tile.gone { font-size: 26px; }
+.truck-icon { display: block; width: 100%; min-width: 0; }
+.truck-icon .tone { fill: var(--truck); }
+.truck-icon.t0, .truck-icon.t1 { --truck: #7b8a9c; }
+.truck-icon.t5 { --truck: #2f7df6; }
+.truck-icon.t8 { --truck: #22b35a; }
+.truck-icon.t11 { --truck: #ff8a1f; }
+.truck-icon.t25 { --truck: #ee4136; }
+.truck-icon.ttr { --truck: #8b4fe0; }
+.truck-icon.tlb { --truck: #12a5b5; }
+.og-veh:not(.truck-tile) .truck-icon { display: inline-block; width: 46px; vertical-align: -4px; }
 .truck-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; word-break: keep-all; overflow-wrap: anywhere; }
 .truck-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0 10px; }
 .truck-top .og-seqs { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

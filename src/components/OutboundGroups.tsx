@@ -63,8 +63,8 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress }: {
       return (
         <button key={g.key} className="truck" onClick={() => onOpenTruck(g)}>
           <span className="truck-tiles">
-            {chips.map((c, i) => <span key={i} className={`truck-tile ${c.tone}`}><TruckIcon tone={c.tone} /><b>{c.label.replace(/×1$/, '')}</b></span>)}
-            {!chips.length && <span className="truck-tile t0 gone" aria-hidden>✓</span>}
+            {chips.map((c, i) => <span key={i} className={`truck-tile og-veh ${c.tone}`}><TruckIcon tone={c.tone} /><b>{c.label.replace(/×1$/, '')}</b></span>)}
+            {!chips.length && <span className="truck-tile og-veh t0 gone" aria-hidden>✓</span>}
           </span>
           <span className="truck-main">
             <span className="truck-top">
