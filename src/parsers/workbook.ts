@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx'
-import { portOfKind, type Inbound, type ParseResult } from '../domain/types'
+import { portOfKind, type Inbound, type Outbound, type ParseResult } from '../domain/types'
 import { DISPATCH_HEAD, parseDispatch } from './dispatch'
 import { detectKind, findHeaderRow, sheetBaseDate, sheetToGrid } from './grid'
 import { parseInboundSheet } from './inbound'
@@ -40,8 +40,12 @@ export function parseWorkbook(data: ArrayBuffer | Uint8Array, fileName: string, 
     if (findHeaderRow(grid) < 0) { skip('열 이름 줄을 못 찾음'); continue }
 
     if (kind === '출고') {
-      // 같은 날짜 시트(예: '11.10'과 '11.10 (인바)')는 이어 붙이므로 id 번호를 이어 간다
-      const list = parseOutboundSheet(grid, baseDate, now, result.outbound.filter((x) => x.baseDate === baseDate).length)
+      // 같은 날짜 시트(예: '11.10'과 '11.10 (인바)')는 이어 붙이되, 복사한 탭('12.30 (2)')의 똑같은 건은 버린다. 복사본은 순번·센터가 비기도 해서 빼고 견준다
+      const before = result.outbound.filter((x) => x.baseDate === baseDate)
+      const body = (x: Outbound) => JSON.stringify({ ...x, id: '', seq: null, center: null })
+      const seen = new Set(before.map(body))
+      const list = parseOutboundSheet(grid, baseDate, now).filter((x) => !seen.has(body(x)))
+        .map((x, n) => ({ ...x, id: `출고|${baseDate}|${before.length + n}` }))
       result.outbound.push(...list)
       result.sheets.push({ kind, sheetName, baseDate, status: 'ok', count: list.length })
     } else {

@@ -4,7 +4,7 @@ import { findHeaderRow } from './grid'
 import { rowReader } from './rowReader'
 
 // 열 이름은 2026-11부터 짧아졌다(물류센터명 도착지→도착지 등). 둘 다 읽는다.
-export function parseOutboundSheet(grid: CellValue[][], baseDate: string, now: Date, firstIndex = 0): Outbound[] {
+export function parseOutboundSheet(grid: CellValue[][], baseDate: string, now: Date): Outbound[] {
   const h = findHeaderRow(grid)
   if (h < 0) return []
   const read = rowReader(grid[h], now)
@@ -21,7 +21,7 @@ export function parseOutboundSheet(grid: CellValue[][], baseDate: string, now: D
     const gateTime = r.text(['입문시간', '입문'])
     const arriveDate = r.date('도착요청일자', ['도착요청일자', '도착'])
     result.push({
-      id: `출고|${baseDate}|${firstIndex + result.length}`,
+      id: `출고|${baseDate}|${result.length}`,
       baseDate,
       seq: seqFromFirstColumn ? toNumber(row[0] ?? null) : null,
       center: r.text(['센터']),

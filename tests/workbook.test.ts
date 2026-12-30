@@ -138,3 +138,15 @@ test("입고: 탭을 복사한 '11.5 (2)'가 있어도 번호가 겹치지 않�
   expect(new Set(inbound.map((x) => x.id)).size).toBe(inbound.length)
   expect(inbound.slice(0, plain.length)).toEqual(plain) // 원래 건의 번호는 그대로
 })
+
+test("출고: 탭을 복사한 '11.5 (2)'의 똑같은 건은 순번이 비어도 한 번만, 다른 건은 남긴다", () => {
+  const head = [null, '센터', 'BL NO', '품명', '수량', '중량', '도착지']
+  const a = [1, 'BNL', 'TESTBL1', '펌프', '1/1', 10, '테스트A']
+  const b = [2, 'BNL', 'TESTBL2', '밸브', '1/1', 20, '테스트A']
+  const wb = XLSX.utils.book_new()
+  const add = (name: string, rows: unknown[][]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['일일출하요청서'], head, ...rows]), name)
+  add('11.5', [a, b, b]) // 한 탭 안에서 겹친 건은 그대로 둔다
+  add('11.5 (2)', [a, [null, null, ...b.slice(2)], [2, 'BNL', 'TESTBL2', '밸브', '1/2', 20, '테스트A']])
+  const { outbound } = parseWorkbook(toBytes(wb), 'x.xlsx', now)
+  expect(outbound.map((x) => [x.id.split('|')[2], x.bl, x.qtyText])).toEqual([['0', 'TESTBL1', '1/1'], ['1', 'TESTBL2', '1/1'], ['2', 'TESTBL2', '1/1'], ['3', 'TESTBL2', '1/2']])
+})
