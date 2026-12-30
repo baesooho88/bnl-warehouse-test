@@ -3,6 +3,8 @@ import type { Inbound } from '../domain/types'
 import { CONTAINER_STATUSES, type ContainerStatus } from '../inbound/containerStatus'
 import { containerStates } from '../lib/inboundGroups'
 import { truckCount, vehicleChips } from '../lib/outboundGroups'
+import { commentsOf, type CommentMap } from '../comments/comments'
+import { CommentLine } from './Comments'
 import { TruckIcon } from './TruckIcon'
 import { isUrgent } from '../lib/urgent'
 import { kg, tons } from './format'
@@ -93,7 +95,7 @@ function StoreButton({ list, onStore }: { list: { st: ContainerStatus }[]; onSto
 }
 
 /** 컨테이너가 있는 카드가 함께 받는 것. onStore가 없으면(권한 없음) 반입 버튼도 없다 */
-interface CntrProps { statuses: Map<string, ContainerStatus>; flash?: string | null; onOpenCntrs: () => void; onStore?: (status: ContainerStatus) => Promise<string> }
+interface CntrProps { comments: CommentMap; statuses: Map<string, ContainerStatus>; flash?: string | null; onOpenCntrs: () => void; onStore?: (status: ContainerStatus) => Promise<string> }
 
 const VehicleList = ({ vehicles }: { vehicles: string }) => (
   <div className="cntr-list">{vehicleChips(vehicles).map((c, i) => <span key={i} className={`og-veh ${c.tone}`}><TruckIcon tone={c.tone} /> {c.label}</span>)}</div>
@@ -101,7 +103,7 @@ const VehicleList = ({ vehicles }: { vehicles: string }) => (
 const lclMeta = (x: Inbound) => [x.hull && `호선 ${x.hull}`, x.qty !== null && `${x.qty}개`, x.weightKg !== null && kg(x.weightKg)].filter(Boolean).join(' · ')
 
 /** LCL: 컨테이너 번호 대신 구분(항공·역보세 등)과 차량. 구분이 'LCL'이면 배지는 'LCL'만. */
-function LclCard({ item, onOpen }: { item: Inbound; onOpen: (x: Inbound) => void }) {
+function LclCard({ item, onOpen, comments }: { item: Inbound; onOpen: (x: Inbound) => void; comments: CommentMap }) {
   const urgent = isUrgent(item.note)
   return (
     <button id={`in-${item.id}`} className={`card in lcl${urgent ? ' urgent' : ''}`} onClick={() => onOpen(item)}>
@@ -118,12 +120,13 @@ function LclCard({ item, onOpen }: { item: Inbound; onOpen: (x: Inbound) => void
         {item.vehicles && <VehicleList vehicles={item.vehicles} />}
       </div>
       {item.note && <div className="note-box"><b>비고</b> {item.note}</div>}
+      <CommentLine list={commentsOf(comments, [item.bl])} />
     </button>
   )
 }
 
-export function InboundCard({ item, onOpen, statuses, flash, onOpenCntrs, onStore }: { item: Inbound; onOpen: (x: Inbound) => void } & CntrProps) {
-  if (item.port === 'LCL') return <LclCard item={item} onOpen={onOpen} />
+export function InboundCard({ item, onOpen, comments, statuses, flash, onOpenCntrs, onStore }: { item: Inbound; onOpen: (x: Inbound) => void } & CntrProps) {
+  if (item.port === 'LCL') return <LclCard item={item} onOpen={onOpen} comments={comments} />
   const urgent = isUrgent(item.note)
   // 상태는 칩 색(회색 입고예정 · 파랑 입고됨 · 초록 ✓ 반입됨)과 아래 개수 줄로
   const list = [...containerStates([item], statuses)].map(([no, st]) => ({ no, st }))
@@ -144,6 +147,7 @@ export function InboundCard({ item, onOpen, statuses, flash, onOpenCntrs, onStor
         {list.length > 0 && <CntrOpen list={list} flash={flash} onClick={onOpenCntrs} />}
       </div>
       {item.note && <div className="note-box"><b>비고</b> {item.note}</div>}
+      <CommentLine list={commentsOf(comments, [item.bl])} onClick={() => onOpen(item)} />
       {onStore && <StoreButton list={list} onStore={onStore} />}
     </section>
   )
@@ -153,7 +157,7 @@ export function InboundCard({ item, onOpen, statuses, flash, onOpenCntrs, onStor
  * 혼재: 같은 컨테이너(LCL은 같은 차)에 실린 B/L 여러 건을 카드 하나로 접는다. 펼치면 B/L마다 한 줄(누르면 상세).
  * 컨테이너 색은 B/L 중 가장 덜 진행된 상태(하나라도 입고예정이면 입고예정).
  */
-export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flash, onOpenCntrs, onStore }: {
+export function InboundGroupCard({ items, open, onToggle, onOpen, comments, statuses, flash, onOpenCntrs, onStore }: {
   items: Inbound[]; open: boolean; onToggle: () => void; onOpen: (x: Inbound, bls: string[]) => void
 } & CntrProps) {
   const first = items[0]
@@ -183,13 +187,15 @@ export function InboundGroupCard({ items, open, onToggle, onOpen, statuses, flas
         </button>
         {list.length > 0 && <CntrOpen list={list} flash={flash} onClick={onOpenCntrs} />}
       </div>
+      {/* 접혀 있을 때만: 펼치면 B/L 줄마다 보인다 */}
+      {!open && <CommentLine list={commentsOf(comments, bls)} onClick={onToggle} />}
       <Expand open={open}>{items.map((x) => (
         <button key={x.id} className="og-row" onClick={() => onOpen(x, bls)}>
           <span className="og-line1">
             {isUrgent(x.note) && <span className="badge urgent">긴급</span>}
             <b className="og-item">{x.bl || '-'}</b>
           </span>
-          <span className="og-line2">{x.item ?? '(품명 없음)'} · {lcl ? lclMeta(x) : kg(x.weightKg)}{lcl && x.note && <span className="og-note">비고 {x.note}</span>}</span>
+          <span className="og-line2">{x.item ?? '(품명 없음)'} · {lcl ? lclMeta(x) : kg(x.weightKg)}{lcl && x.note && <span className="og-note">비고 {x.note}</span>}<CommentLine list={commentsOf(comments, [x.bl])} /></span>
           <span className="og-chev" aria-hidden>›</span>
         </button>
       ))}</Expand>

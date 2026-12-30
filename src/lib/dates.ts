@@ -20,6 +20,12 @@ export function formatMD(iso: string): string {
   return `${+iso.slice(5, 7)}.${+iso.slice(8, 10)}`
 }
 
+/** 서버 시각(ISO) → 휴대폰 시계로 '11.5 14:05' */
+export function formatStamp(iso: string): string {
+  const d = new Date(iso)
+  return `${formatMD(todayIso(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 /** '2026-11-05' → '11.5 (목)' */
 export function formatDay(iso: string): string {
   return `${formatMD(iso)} (${WEEKDAYS[toUtc(iso).getUTCDay()]})`

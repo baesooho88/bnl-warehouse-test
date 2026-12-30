@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { commentsOf } from '../comments/comments'
+import { useComments } from '../comments/useComments'
+import { CommentBox, CommentCount } from '../components/Comments'
 import { kg, num, tons } from '../components/format'
 import type { Inbound, Outbound } from '../domain/types'
 import { formatMD, todayIso } from '../lib/dates'
@@ -119,6 +122,7 @@ function InboundBody({ x, bls }: { x: Inbound; bls: string[] }) {
           {x.vehicles && vehicleChips(x.vehicles).map((c, i) => <span key={i} className="tag">{c.label}</span>)}
         </>}
         cells={[['기준일', <span className="mono">{md(x.baseDate)}</span>], ['입항일', <span className="mono">{md(x.arrivalDate)}</span>], ['부두 및 창고', x.terminal ?? '-', true]]} />
+      {x.bl && <CommentBox key={x.bl} bl={x.bl} />}
       <Fields rows={[
         ['선명', x.vessel], ['수량', num(x.qty)], ['중량(kg)', num(x.weightKg)], ['용적(CBM)', num(x.cbm)], ['호선', x.hull], ['P.O', x.po],
         ['도착지', x.destination],
@@ -152,6 +156,7 @@ function OutboundBody({ x }: { x: Outbound }) {
           ['도착', <span className="mono">{md(x.arriveDate ?? x.dispatch?.arrive ?? null)}</span>],
           ['도착지', x.destination ?? '-', true],
         ]} />
+      {x.bl && <CommentBox key={x.bl} bl={x.bl} />}
       <Fields rows={[
         ['B/L', x.bl && <span className="mono">{x.bl}</span>], ['호선', x.hull], ['PO', x.po],
         ['요청수량', x.qtyText], ['중량(kg)', num(x.weightKg)], ['용적(CBM)', num(x.cbm)], ['BOX NO', x.boxNo],
@@ -165,6 +170,7 @@ function OutboundBody({ x }: { x: Outbound }) {
 /** 차 한 대분: 상차 전에 확인할 것 먼저, 그다음 도착지마다 실을 건 */
 function TruckBody({ g, onOpen }: { g: DispatchGroup; onOpen: (x: Outbound) => void }) {
   const { progress } = useInspections()
+  const { comments } = useComments(g.items.map((x) => x.bl))
   const ri = g.items.flatMap((x) => { const l = inspectLabel(x, progress); return l ? [{ x, l }] : [] })
   const same = g.vehicles ? g.items.filter((x) => x.sameDay).length : 0 // 배차 전에 나간 건은 챙길 것이 없다
   const name = (x: Outbound) => <>{x.seq !== null && <b>{x.seq}번 </b>}<span className="mono">{x.bl ?? '-'}</span></>
@@ -186,7 +192,7 @@ function TruckBody({ g, onOpen }: { g: DispatchGroup; onOpen: (x: Outbound) => v
         return (
           <section key={dest} className="truck-stop">
             <h2><span>{dest}</span><b>{timesOf(list)}</b></h2>
-            {list.map((x) => <button key={x.id} onClick={() => onOpen(x)}><span>{name(x)}<span className="truck-item">{x.item ?? '(품명 없음)'}</span></span><span className="muted">{kg(x.weightKg)} ›</span></button>)}
+            {list.map((x) => <button key={x.id} onClick={() => onOpen(x)}><span>{name(x)}<span className="truck-item">{x.item ?? '(품명 없음)'}</span></span><span className="muted"><CommentCount n={commentsOf(comments, [x.bl]).length} /> {kg(x.weightKg)} ›</span></button>)}
           </section>
         )
       })}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useComments } from '../comments/useComments'
 import { DateNav } from '../components/DateNav'
 import { Odometer, SlidePill } from '../components/motion'
 import { tons } from '../components/format'
@@ -94,8 +95,9 @@ export function ListScreen(props: {
   const [cntrsOf, setCntrsOf] = useState<string | null>(null) // 컨테이너 창을 연 카드
   const closeCntrs = useCallback(() => setCntrsOf(null), [])
   const sheet = groups.find((g) => g[0].id === cntrsOf)
+  const { comments } = useComments([...inbound, ...(data?.outbound ?? [])].map((x) => x.bl))
   const cntrProps = (g: Inbound[]) => ({
-    statuses, flash, onOpenCntrs: () => setCntrsOf(g[0].id),
+    comments, statuses, flash, onOpenCntrs: () => setCntrsOf(g[0].id),
     onStore: canEdit ? (st: ContainerStatus) => save(g, [...containerStates(g, statuses).keys()], st) : undefined,
   })
   // 입고 맨 위 칸: 컨테이너 상태별 대수. 누르면 그 상태의 컨테이너가 있는 카드만(다시 누르면 전체)
@@ -164,7 +166,7 @@ export function ListScreen(props: {
           {filter === '출고' && outbound.length > 0 && (
             <>
               <TodoTiles counts={counts} only={only} onPick={(todo) => setPick(todo && { date, todo })} />
-              <OutboundGroups key={props.date} items={outbound} only={only} onOpen={props.onOpenOut} onOpenTruck={props.onOpenTruck} progress={progress} />
+              <OutboundGroups key={props.date} items={outbound} only={only} onOpen={props.onOpenOut} onOpenTruck={props.onOpenTruck} progress={progress} comments={comments} />
             </>
           )}
         </>

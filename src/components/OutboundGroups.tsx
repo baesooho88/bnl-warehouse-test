@@ -1,8 +1,10 @@
 import type { Outbound } from '../domain/types'
+import { commentsOf, type CommentMap } from '../comments/comments'
 import { formatDay } from '../lib/dates'
 import { groupByDispatch, seqLabel, sortBySeq, vehicleChips, type DispatchGroup } from '../lib/outboundGroups'
 import { TODOS, todosOf, type Todo } from '../lib/todo'
 import { inspectLabel, type ProgressMap } from '../inspection/progress'
+import { CommentCount } from './Comments'
 import { kg, tons } from './format'
 import { Icon } from './icons'
 import { Odometer } from './motion'
@@ -36,8 +38,8 @@ export function TodoTiles({ counts, only, onPick }: { counts: Record<Todo, numbe
  * 출고 목록. 배차가 붙은 날은 차량(배차 줄)마다 카드 하나, 배차표 순서 그대로. 누르면 그 차의 상세.
  * 배차표가 오기 전에는 담당자가 번호를 보며 픽업하므로 출고번호 순 그대로.
  */
-export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress }: {
-  items: Outbound[]; only: Todo | null; onOpen: (x: Outbound) => void; onOpenTruck: (g: DispatchGroup) => void; progress?: ProgressMap
+export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress, comments }: {
+  items: Outbound[]; only: Todo | null; onOpen: (x: Outbound) => void; onOpenTruck: (g: DispatchGroup) => void; progress?: ProgressMap; comments: CommentMap
 }) {
   const dispatched = items.some((x) => x.dispatch)
   const todos = (x: Outbound) => todosOf(x, progress, dispatched)
@@ -47,10 +49,12 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress }: {
       const n = new Map<string, number>()
       for (const x of list) { const l = inspectLabel(x, progress); if (l) n.set(l, (n.get(l) ?? 0) + 1) }
       const same = list.filter((x) => todos(x).includes('당일착')).length
-      return (n.size > 0 || same > 0) && (
+      const talk = commentsOf(comments, list.map((x) => x.bl)).length
+      return (n.size > 0 || same > 0 || talk > 0) && (
         <span className="truck-badges">
           {[...n].map(([l, c]) => <span key={l} className="badge inspect">{l} {c}</span>)}
           {same > 0 && <span className="badge urgent">당일착 {same}</span>}
+          <CommentCount n={talk} />
         </span>
       )
     }
@@ -114,7 +118,7 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress }: {
               {x.gateTime && <b className="og-time">{x.gateTime}</b>}
               <span className="og-item">{x.destination ?? '도착지 없음'}</span>
             </span>
-            <span className="og-line2">{x.bl ?? '-'} · {x.qtyText ?? '-'} · {kg(x.weightKg)}</span>
+            <span className="og-line2">{x.bl ?? '-'} · {x.qtyText ?? '-'} · {kg(x.weightKg)} <CommentCount n={commentsOf(comments, [x.bl]).length} /></span>
             <span className="og-chev" aria-hidden>›</span>
           </button>
         )

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useComments } from '../comments/useComments'
+import { CommentLine, CommentSheet } from '../components/Comments'
 import { DateNav } from '../components/DateNav'
 import { Icon } from '../components/icons'
 import { MorphFace, Odometer, type MorphState } from '../components/motion'
@@ -9,15 +11,10 @@ import { riTarget, setCount, STEPS, stepLabel, stepOf, undoLast, withTarget, typ
 import { onRiChange } from '../inspection/ri'
 import { useInspections } from '../inspection/useInspections'
 import { fetchRiDay, firstRiDate, hasRi, workLines, workSums, type RiWork } from '../inspection/work'
-import { formatMD, stepWorkday, todayIso } from '../lib/dates'
+import { formatMD, formatStamp, stepWorkday, todayIso } from '../lib/dates'
 import { riDay } from '../lib/dayMemory'
 import { mergeRiRows, riQty, riWms, type RiItem } from '../parsers/ri'
 import { supabase } from '../storage/cloud/supabase'
-
-const time = (iso: string) => {
-  const d = new Date(iso)
-  return `${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
 
 // 입출고처럼 토·일을 건너뛴다(그 주말에 작업표나 한 작업이 있으면 보여 줌, 인터넷이 끊겨 모르면 건너뜀)
 const stepRi = (d: string, dir: 1 | -1) => stepWorkday(d, dir, (x) => hasRi(supabase, x).catch(() => false))
@@ -34,6 +31,9 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
   }, [swipeRef, date, changeDate])
   const [data, setData] = useState<{ date: string; items: RiItem[]; work: RiWork[]; workRows: RiItem[] } | null>(null)
   const { progress, reload } = useInspections()
+  const { comments } = useComments(data?.items.map((x) => x.bl) ?? [])
+  const [talk, setTalk] = useState<string | null>(null) // 코멘트 창을 연 B/L
+  const closeTalk = useCallback(() => setTalk(null), [])
   // 저장 중이거나 막 저장한 B/L. '완료'가 보이는 동안은 카드를 제자리(wasDone)에 두고, 끝나면 옮긴다
   const [phase, setPhase] = useState<Record<string, { wasDone: boolean; state: MorphState }>>({})
   const movedAt = useRef(0)
@@ -117,7 +117,7 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
         <div className="card-row">
           <div className="card-main">
             <div className="top">
-              {step === null ? <span className="badge ok">완료{p.doneAt && ` ${time(p.doneAt)}`}</span> : <span className="badge inspect">{stepLabel(p)}</span>}
+              {step === null ? <span className="badge ok">완료{p.doneAt && ` ${formatStamp(p.doneAt)}`}</span> : <span className="badge inspect">{stepLabel(p)}</span>}
               <b className="bl">{bl}</b>
               {from && <span className="ri-from">{formatMD(from)} 작업표</span>}
             </div>
@@ -126,6 +126,7 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
           {side.length > 0 && <div className="cntr-list">{side.map((s) => <span key={s} className="cntr">{s}</span>)}</div>}
         </div>
         {note && <div className="note-box"><b>비고</b> {note}</div>}
+        <CommentLine list={comments.get(bl) ?? []} onClick={() => setTalk(bl)} />
         <ol className="ri-steps">
           {STEPS.map(({ name }, i) => {
             const none = i === 2 && p.noRepack
@@ -140,6 +141,7 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
           })}
         </ol>
         <div className="ri-actions">
+          <button className="btn ri-talk" onClick={() => setTalk(bl)}>코멘트</button>
           {step !== null && <button className="btn" disabled={state !== 'idle'} onClick={() => { if (Date.now() - movedAt.current >= 400) setSheet({ bl, value: p }) }}>일부만</button>}
           <button className={`btn morph${step === null ? '' : ' primary'}`} data-state={state} disabled={state !== 'idle'} onClick={() => void advance(bl, p)}>
             <MorphFace state={state} label={step === null ? '되돌리기' : `${STEPS[step].short} 완료`} />
@@ -195,6 +197,7 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
       )), [...new Set(rows.flatMap((x) => riWms(x.wms)))], [...new Set(rows.map((x) => x.note).filter(Boolean))].join(' / ') || null, rows[0].baseDate === shown ? null : rows[0].baseDate))}
       </div>
       {listed !== null && <WorkSheet title={`${formatMD(shown)} RI ${STEPS[listed].name}`} lines={workLines(work, listed, workRows)} onClose={closeList} />}
+      {talk && <CommentSheet bl={talk} onClose={closeTalk} />}
       {sheet && <RiSheet bl={sheet.bl} value={sheet.value} onSave={(p) => saveCounts(sheet.bl, p)} onClose={closeSheet} />}
     </>
   )
