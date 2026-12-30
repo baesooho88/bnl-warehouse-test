@@ -1,28 +1,28 @@
 import type { User } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { addComment, commentsOf, deleteComment, MAX_COMMENT, type Comment, type Talk } from '../comments/comments'
-import { useComments } from '../comments/useComments'
+import { COMMENTS_CHANGED, useComments } from '../comments/useComments'
 import { formatStamp } from '../lib/dates'
 import { supabase } from '../storage/cloud/supabase'
-import { Icon } from './icons'
 import { useSheetBack } from './useSheetBack'
 
 const SHOWN = 3
 
-/** 카드 맨 아래 칸: "이름 : 코멘트"를 새 것부터 세 개까지 읽고, 누르면 쓰는 창이 열린다 */
-export function CommentBar({ list, onClick }: { list: Comment[]; onClick: () => void }) {
-  return (
-    <button className="cmt-line" onClick={onClick}>
+/** 카드에 보이는 "이름 : 코멘트", 새 것부터 세 개까지. 없으면 자리도 없다. 이미 버튼인 카드 안에서는 onClick 없이 쓴다 */
+export function CommentLines({ list, onClick }: { list: Comment[]; onClick?: () => void }) {
+  if (!list.length) return null
+  const body = (
+    <>
       {list.slice(0, SHOWN).map((c) => <span key={c.id} className="cmt-one"><b>{c.author_name}</b> : {c.body}</span>)}
       {list.length > SHOWN && <span className="muted">외 {list.length - SHOWN}개</span>}
-      <span className="cmt-write"><Icon name="코멘트" />코멘트 쓰기</span>
-    </button>
+    </>
   )
+  return onClick ? <button className="cmt-line" onClick={onClick}>{body}</button> : <span className="cmt-line">{body}</span>
 }
 
 /** 한 카드의 코멘트 쓰기와 목록. 새 코멘트는 keys의 맨 앞에 붙는다 */
 export function CommentBox({ keys, autoFocus }: { keys: string[]; autoFocus?: boolean }) {
-  const { comments, failed, reload } = useComments(keys)
+  const { comments, failed } = useComments(keys)
   const list = commentsOf(comments, keys)
   const [user, setUser] = useState<User | null>(null)
   const [text, setText] = useState('')
@@ -35,7 +35,7 @@ export function CommentBox({ keys, autoFocus }: { keys: string[]; autoFocus?: bo
     setMessage('')
     try {
       await work()
-      await reload()
+      window.dispatchEvent(new Event(COMMENTS_CHANGED))
     } catch {
       setMessage(fail)
     }
@@ -70,7 +70,7 @@ export function CommentBox({ keys, autoFocus }: { keys: string[]; autoFocus?: bo
   )
 }
 
-/** 카드의 "코멘트 쓰기"를 누르면 열리는 창 */
+/** 상세 화면이 없는 카드(RI, 입고 묶음)의 코멘트 창 */
 export function CommentSheet({ talk, onClose }: { talk: Talk; onClose: () => void }) {
   const close = useSheetBack(onClose)
   return (

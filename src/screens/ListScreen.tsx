@@ -97,12 +97,11 @@ export function ListScreen(props: {
   const [cntrsOf, setCntrsOf] = useState<string | null>(null) // 컨테이너 창을 연 카드
   const closeCntrs = useCallback(() => setCntrsOf(null), [])
   const sheet = groups.find((g) => g[0].id === cntrsOf)
-  const { comments, reload: reloadComments } = useComments([...inbound.map((x) => x.bl), ...outKeys(data?.outbound ?? [])])
-  const [talk, setTalk] = useState<Talk | null>(null) // 코멘트 창을 연 카드
-  // 실시간이 끊겨 있어도 방금 쓴 것은 카드에 보이게 닫을 때 다시 읽는다
-  const closeTalk = useCallback(() => { setTalk(null); void reloadComments() }, [reloadComments])
+  const { comments } = useComments([...inbound.map((x) => x.bl), ...outKeys(data?.outbound ?? [])])
+  const [talk, setTalk] = useState<Talk | null>(null) // 코멘트 창을 연 입고 묶음
+  const closeTalk = useCallback(() => setTalk(null), [])
   const cntrProps = (g: Inbound[]) => ({
-    comments, onTalk: setTalk, statuses, flash, onOpenCntrs: () => setCntrsOf(g[0].id),
+    comments, statuses, flash, onOpenCntrs: () => setCntrsOf(g[0].id),
     onStore: canEdit ? (st: ContainerStatus) => save(g, [...containerStates(g, statuses).keys()], st) : undefined,
   })
   // 입고 맨 위 칸: 컨테이너 상태별 대수. 누르면 그 상태의 컨테이너가 있는 카드만(다시 누르면 전체)
@@ -164,14 +163,14 @@ export function ListScreen(props: {
               <div className="in-list">
                 {groups.filter((g) => kindOf(g[0]) === kind && (!onlyIn || g[0].containers.some((c) => states.get(c.no) === onlyIn))).map((g) => (g.length === 1
                   ? <InboundCard key={g[0].id} item={g[0]} onOpen={onOpenIn} {...cntrProps(g)} />
-                  : <InboundGroupCard key={g[0].id} items={g} open={open.has(g[0].id)} onToggle={() => toggle(g[0].id)} onOpen={onOpenIn} {...cntrProps(g)} />))}
+                  : <InboundGroupCard key={g[0].id} items={g} open={open.has(g[0].id)} onToggle={() => toggle(g[0].id)} onOpen={onOpenIn} onTalk={setTalk} {...cntrProps(g)} />))}
               </div>
             </>
           )}
           {filter === '출고' && outbound.length > 0 && (
             <>
               <TodoTiles counts={counts} only={only} onPick={(todo) => setPick(todo && { date, todo })} />
-              <OutboundGroups key={props.date} items={outbound} only={only} onOpen={props.onOpenOut} onOpenTruck={props.onOpenTruck} progress={progress} comments={comments} onTalk={setTalk} />
+              <OutboundGroups key={props.date} items={outbound} only={only} onOpen={props.onOpenOut} onOpenTruck={props.onOpenTruck} progress={progress} comments={comments} />
             </>
           )}
         </>

@@ -343,13 +343,11 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .og-note { display: block; color: var(--text); }
 
 /* 직원 코멘트: 카드 맨 아래 칸. 엑셀 비고(색 바탕)와 달리 테두리만 */
-.cmt-line { display: flex; flex-direction: column; gap: 4px; width: 100%; min-height: 44px; margin-top: 10px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--text); font-size: 16px; text-align: left; }
-.cmt-line > :first-child:not(.cmt-write) { margin-top: 8px; }
+.cmt-line { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--text); font-size: 16px; text-align: left; }
 .cmt-one { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; line-height: 1.4; }
-.cmt-write { display: flex; align-items: center; gap: 6px; align-self: stretch; min-height: 42px; color: var(--in); font-weight: 600; }
-.cmt-one ~ .cmt-write { margin-top: 2px; border-top: 1px solid var(--line); }
+.og-row.cmt-write { display: flex; align-items: center; gap: 6px; min-height: 48px; color: var(--in); font-weight: 600; }
 .cmt-write .icon { width: 18px; height: 18px; }
-.split > .cmt-line, .in-group > .cmt-line, .og-cell > .cmt-line { flex-shrink: 0; width: calc(100% - 28px); margin: 0 14px 12px; }
+.split > .cmt-line, .in-group > .cmt-line { flex-shrink: 0; width: calc(100% - 28px); margin: 0 14px 12px; }
 .in-group > .expand.open + .cmt-line { margin-top: 12px; }
 .cmt { margin-bottom: 14px; }
 .cmt form { display: flex; align-items: stretch; gap: 8px; }
@@ -365,6 +363,7 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .badge.inspect { background: #fff3bf; color: #7a5a00; }
 @media (prefers-color-scheme: dark) { .badge.inspect { background: #4a3b00; color: #ffe08a; } }
 .card-row { display: flex; gap: 8px; align-items: flex-start; }
+.ri-open { width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
 .card-main { flex: 1; min-width: 0; }
 .cntr-list { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
 /* 알림으로 열면 그 컨테이너를 반짝인다 */
@@ -414,9 +413,9 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .card.lcl .cntr-list .og-veh { font-size: 14.5px; }
 /* 배차표 전 출고: 출고번호 순으로 한 줄씩 */
 .og-flat { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--out); border-radius: 12px; overflow: hidden; }
-.og-cell { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
-.og-cell:first-child { border-top: 0; }
-.og-flat .og-card { flex: 1; padding-left: 14px; border-top: 0; }
+.og-flat .og-card { padding-left: 14px; }
+.og-flat .og-card:first-child { border-top: 0; }
+.og-card .cmt-line { margin-top: 8px; }
 .og-no { min-width: 28px; font-size: 17px; font-variant-numeric: tabular-nums; }
 
 /* ── 넓은 화면(PC 브라우저) ── 휴대폰 화면은 그대로 두고, 640px(폴드를 펼친 폭)과 1024px(PC)에서 배치를 바꾼다 */
@@ -436,8 +435,8 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 
   /* 배차 전 출고(번호순): 한 상자 안에서 두 칸씩 */
   .og-flat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .og-cell:nth-child(2) { border-top: 0; }
-  .og-cell:nth-child(even) { border-left: 1px solid var(--line); }
+  .og-flat .og-card:nth-child(2) { border-top: 0; }
+  .og-flat .og-card:nth-child(even) { border-left: 1px solid var(--line); }
 
   /* 아래에서 올라오는 창 → 가운데 창 */
   .sheet-backdrop { align-items: center; }
@@ -620,8 +619,8 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .in-sum { margin: 0 0 8px; font-size: 16px; color: var(--muted); }
 
 /* 차량 카드 */
-.truck { display: flex; flex-direction: column; padding: 12px; margin-bottom: 8px; border-radius: var(--r); background: var(--surface); }
-.truck-open { flex: 1; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 10px 12px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); text-align: left; }
+.truck { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 10px 12px; width: 100%; padding: 12px; margin-bottom: 8px; border-radius: var(--r); background: var(--surface); color: var(--text); text-align: left; }
+.truck > .cmt-line { margin-top: 0; }
 /* 건수·중량·부피는 늘 같은 자리에 큰 숫자로 */
 .truck-nums { flex: 0 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .truck-nums > span { padding: 6px 4px; border-radius: 10px; background: var(--in-soft); font-size: 15px; text-align: center; white-space: nowrap; }

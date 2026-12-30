@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useComments } from '../comments/useComments'
-import { CommentBar, CommentSheet } from '../components/Comments'
+import { CommentLines, CommentSheet } from '../components/Comments'
 import { DateNav } from '../components/DateNav'
 import { Icon } from '../components/icons'
 import { MorphFace, Odometer, type MorphState } from '../components/motion'
@@ -31,9 +31,9 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
   }, [swipeRef, date, changeDate])
   const [data, setData] = useState<{ date: string; items: RiItem[]; work: RiWork[]; workRows: RiItem[] } | null>(null)
   const { progress, reload } = useInspections()
-  const { comments, reload: reloadComments } = useComments(data?.items.map((x) => x.bl) ?? [])
+  const { comments } = useComments(data?.items.map((x) => x.bl) ?? [])
   const [talk, setTalk] = useState<string | null>(null) // 코멘트 창을 연 B/L
-  const closeTalk = useCallback(() => { setTalk(null); void reloadComments() }, [reloadComments])
+  const closeTalk = useCallback(() => setTalk(null), [])
   // 저장 중이거나 막 저장한 B/L. '완료'가 보이는 동안은 카드를 제자리(wasDone)에 두고, 끝나면 옮긴다
   const [phase, setPhase] = useState<Record<string, { wasDone: boolean; state: MorphState }>>({})
   const movedAt = useRef(0)
@@ -114,7 +114,7 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
     const state = phase[bl]?.state ?? 'idle'
     return (
       <div key={key} className={`card ri-card${step === null ? ' ri-ok' : ''}`}>
-        <div className="card-row">
+        <button className="card-row ri-open" aria-haspopup="dialog" onClick={() => setTalk(bl)}>
           <div className="card-main">
             <div className="top">
               {step === null ? <span className="badge ok">완료{p.doneAt && ` ${formatStamp(p.doneAt)}`}</span> : <span className="badge inspect">{stepLabel(p)}</span>}
@@ -124,7 +124,7 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
             {body}
           </div>
           {side.length > 0 && <div className="cntr-list">{side.map((s) => <span key={s} className="cntr">{s}</span>)}</div>}
-        </div>
+        </button>
         {note && <div className="note-box"><b>비고</b> {note}</div>}
         <ol className="ri-steps">
           {STEPS.map(({ name }, i) => {
@@ -145,7 +145,7 @@ export function RiScreen({ swipeRef }: { swipeRef: { current: ((dir: 1 | -1) => 
             <MorphFace state={state} label={step === null ? '되돌리기' : `${STEPS[step].short} 완료`} />
           </button>
         </div>
-        <CommentBar list={comments.get(bl) ?? []} onClick={() => setTalk(bl)} />
+        <CommentLines list={comments.get(bl) ?? []} onClick={() => setTalk(bl)} />
       </div>
     )
   }
