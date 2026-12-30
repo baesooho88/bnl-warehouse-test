@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { outKeys, type Talk } from '../comments/comments'
 import { useComments } from '../comments/useComments'
+import { CommentSheet } from '../components/Comments'
 import { DateNav } from '../components/DateNav'
 import { Odometer, SlidePill } from '../components/motion'
 import { tons } from '../components/format'
@@ -95,9 +97,12 @@ export function ListScreen(props: {
   const [cntrsOf, setCntrsOf] = useState<string | null>(null) // 컨테이너 창을 연 카드
   const closeCntrs = useCallback(() => setCntrsOf(null), [])
   const sheet = groups.find((g) => g[0].id === cntrsOf)
-  const { comments } = useComments([...inbound, ...(data?.outbound ?? [])].map((x) => x.bl))
+  const { comments, reload: reloadComments } = useComments([...inbound.map((x) => x.bl), ...outKeys(data?.outbound ?? [])])
+  const [talk, setTalk] = useState<Talk | null>(null) // 코멘트 창을 연 카드
+  // 실시간이 끊겨 있어도 방금 쓴 것은 카드에 보이게 닫을 때 다시 읽는다
+  const closeTalk = useCallback(() => { setTalk(null); void reloadComments() }, [reloadComments])
   const cntrProps = (g: Inbound[]) => ({
-    comments, statuses, flash, onOpenCntrs: () => setCntrsOf(g[0].id),
+    comments, onTalk: setTalk, statuses, flash, onOpenCntrs: () => setCntrsOf(g[0].id),
     onStore: canEdit ? (st: ContainerStatus) => save(g, [...containerStates(g, statuses).keys()], st) : undefined,
   })
   // 입고 맨 위 칸: 컨테이너 상태별 대수. 누르면 그 상태의 컨테이너가 있는 카드만(다시 누르면 전체)
@@ -166,11 +171,12 @@ export function ListScreen(props: {
           {filter === '출고' && outbound.length > 0 && (
             <>
               <TodoTiles counts={counts} only={only} onPick={(todo) => setPick(todo && { date, todo })} />
-              <OutboundGroups key={props.date} items={outbound} only={only} onOpen={props.onOpenOut} onOpenTruck={props.onOpenTruck} progress={progress} comments={comments} />
+              <OutboundGroups key={props.date} items={outbound} only={only} onOpen={props.onOpenOut} onOpenTruck={props.onOpenTruck} progress={progress} comments={comments} onTalk={setTalk} />
             </>
           )}
         </>
       )}
+      {talk && <CommentSheet talk={talk} onClose={closeTalk} />}
       {sheet && <ContainerSheet items={sheet} statuses={statuses} waiting={props.canEdit && !ready} onChange={canEdit ? (no, st) => save(sheet, [no], st) : undefined} onClose={closeCntrs} />}
     </>
   )

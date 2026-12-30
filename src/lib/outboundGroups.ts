@@ -3,7 +3,7 @@ import type { Outbound } from '../domain/types'
 /** 배차표 전 화면: 출고번호(순번) 순, 번호 없는 건은 뒤로(원래 순서 유지) */
 export const sortBySeq = (items: Outbound[]) => [...items].sort((a, b) => (a.seq ?? Infinity) - (b.seq ?? Infinity))
 
-export interface DispatchGroup { key: number; vehicles: string; note: string | null; items: Outbound[]; weightKg: number }
+export interface DispatchGroup { key: number; vehicles: string; note: string | null; items: Outbound[]; weightKg: number; cbm: number }
 export interface DispatchSection { arrive: string | null; invar: boolean; groups: DispatchGroup[] }
 
 /**
@@ -18,9 +18,10 @@ export function groupByDispatch(items: Outbound[]): DispatchSection[] {
     const sec = sections.get(sk) ?? { arrive: d.arrive, invar: d.invar, groups: [] }
     sections.set(sk, sec)
     let g = sec.groups.find((y) => y.key === d.line)
-    if (!g) sec.groups.push((g = { key: d.line, vehicles: d.vehicles, note: d.note, items: [], weightKg: 0 }))
+    if (!g) sec.groups.push((g = { key: d.line, vehicles: d.vehicles, note: d.note, items: [], weightKg: 0, cbm: 0 }))
     g.items.push(x)
     g.weightKg += x.weightKg ?? 0
+    g.cbm += x.cbm ?? 0
   }
   const order = (s: DispatchSection) => `${s.arrive ?? '0000'}|${s.invar ? 1 : 0}`
   return [...sections.values()]

@@ -1,11 +1,11 @@
 import type { Outbound } from '../domain/types'
-import { commentsOf, type CommentMap } from '../comments/comments'
+import { commentsOf, outKeys, type CommentMap, type Talk } from '../comments/comments'
 import { formatDay } from '../lib/dates'
 import { groupByDispatch, seqLabel, sortBySeq, vehicleChips, type DispatchGroup } from '../lib/outboundGroups'
 import { TODOS, todosOf, type Todo } from '../lib/todo'
 import { inspectLabel, type ProgressMap } from '../inspection/progress'
-import { CommentLine } from './Comments'
-import { kg, tons } from './format'
+import { CommentBar } from './Comments'
+import { dec1, kg } from './format'
 import { Icon } from './icons'
 import { Odometer } from './motion'
 import { TruckIcon } from './TruckIcon'
@@ -38,10 +38,14 @@ export function TodoTiles({ counts, only, onPick }: { counts: Record<Todo, numbe
  * 출고 목록. 배차가 붙은 날은 차량(배차 줄)마다 카드 하나, 배차표 순서 그대로. 누르면 그 차의 상세.
  * 배차표가 오기 전에는 담당자가 번호를 보며 픽업하므로 출고번호 순 그대로.
  */
-export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress, comments }: {
-  items: Outbound[]; only: Todo | null; onOpen: (x: Outbound) => void; onOpenTruck: (g: DispatchGroup) => void; progress?: ProgressMap; comments: CommentMap
+export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress, comments, onTalk }: {
+  items: Outbound[]; only: Todo | null; onOpen: (x: Outbound) => void; onOpenTruck: (g: DispatchGroup) => void; progress?: ProgressMap; comments: CommentMap; onTalk: (t: Talk) => void
 }) {
   const dispatched = items.some((x) => x.dispatch)
+  const talk = (list: Outbound[], title: string) => {
+    const keys = outKeys(list)
+    return keys.length > 0 && <CommentBar list={commentsOf(comments, keys)} onClick={() => onTalk({ keys, title })} />
+  }
   const todos = (x: Outbound) => todosOf(x, progress, dispatched)
 
   if (dispatched) {
@@ -63,22 +67,27 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress, com
     const card = (g: DispatchGroup) => {
       const chips = vehicleChips(g.vehicles)
       return (
-        <button key={g.key} className="truck" onClick={() => onOpenTruck(g)}>
-          <span className="truck-tiles">
-            {chips.map((c, i) => <span key={i} className={`truck-tile og-veh ${c.tone}`}><TruckIcon tone={c.tone} /><b>{c.label.replace(/×1$/, '')}</b></span>)}
-            {!chips.length && <span className="truck-tile og-veh t0 gone" aria-hidden>✓</span>}
-          </span>
-          <span className="truck-main">
-            <span className="truck-top">
-              <b className="og-seqs">{seqsOf(g.items)}</b>
-              <span className="truck-veh">{[!chips.length && '배차 전 출발', timesOf(g.items)].filter(Boolean).join(', ')}</span>
+        <div key={g.key} className="truck">
+          <button className="truck-open" onClick={() => onOpenTruck(g)}>
+            <span className="truck-tiles">
+              {chips.map((c, i) => <span key={i} className={`truck-tile og-veh ${c.tone}`}><TruckIcon tone={c.tone} /><b>{c.label.replace(/×1$/, '')}</b></span>)}
+              {!chips.length && <span className="truck-tile og-veh t0 gone" aria-hidden>✓</span>}
             </span>
-            <span className="truck-line">{line(itemsOf(g.items), '종')}</span>
-            <span className="truck-line truck-dest">{line(destsOf(g.items), '곳')}<span>· {g.items.length}건 · {tons(g.weightKg)}</span></span>
-            {extra && <span className="truck-line truck-extra">{badges(g.items)}{g.note && <span className="cut">{g.note}</span>}</span>}
-          </span>
-          <CommentLine list={commentsOf(comments, g.items.map((x) => x.bl))} />
-        </button>
+            <span className="truck-main">
+              <span className="truck-top">
+                <b className="og-seqs">{seqsOf(g.items)}</b>
+                <span className="truck-veh">{[!chips.length && '배차 전 출발', timesOf(g.items)].filter(Boolean).join(', ')}</span>
+              </span>
+              <span className="truck-line">{line(itemsOf(g.items), '종')}</span>
+              <span className="truck-line truck-dest">{line(destsOf(g.items), '곳')}</span>
+              {extra && <span className="truck-line truck-extra">{badges(g.items)}{g.note && <span className="cut">{g.note}</span>}</span>}
+            </span>
+            <span className="truck-nums">
+              {[[g.items.length, '건'], [dec1(g.weightKg / 1000), 'T'], [dec1(g.cbm), 'CBM']].map(([n, unit]) => <span key={unit}><b>{n}</b> {unit}</span>)}
+            </span>
+          </button>
+          {talk(g.items, [seqsOf(g.items) && `${seqsOf(g.items)}번`, g.vehicles || '배차 전 출발'].filter(Boolean).join(', '))}
+        </div>
       )
     }
     // 확인할 일을 골랐으면 그 일이 있는 차만(차 안의 다른 건도 함께 보인다)
@@ -109,17 +118,20 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress, com
       {list.map((x) => {
         const ri = inspectLabel(x, progress)
         return (
-          <button key={x.id} className="og-row og-card" onClick={() => onOpen(x)}>
-            <span className="og-line1">
-              <b className="og-no">{x.seq ?? '-'}</b>
-              {x.sameDay && <span className="badge urgent">당일착</span>}
-              {ri && <span className="badge inspect">{ri}</span>}
-              {x.gateTime && <b className="og-time">{x.gateTime}</b>}
-              <span className="og-item">{x.destination ?? '도착지 없음'}</span>
-            </span>
-            <span className="og-line2">{x.bl ?? '-'} · {x.qtyText ?? '-'} · {kg(x.weightKg)}<CommentLine list={commentsOf(comments, [x.bl])} /></span>
-            <span className="og-chev" aria-hidden>›</span>
-          </button>
+          <div key={x.id} className="og-cell">
+            <button className="og-row og-card" onClick={() => onOpen(x)}>
+              <span className="og-line1">
+                <b className="og-no">{x.seq ?? '-'}</b>
+                {x.sameDay && <span className="badge urgent">당일착</span>}
+                {ri && <span className="badge inspect">{ri}</span>}
+                {x.gateTime && <b className="og-time">{x.gateTime}</b>}
+                <span className="og-item">{x.destination ?? '도착지 없음'}</span>
+              </span>
+              <span className="og-line2">{x.bl ?? '-'} · {x.qtyText ?? '-'} · {kg(x.weightKg)}</span>
+              <span className="og-chev" aria-hidden>›</span>
+            </button>
+            {talk([x], x.seq === null ? x.bl ?? '' : `${x.seq}번`)}
+          </div>
         )
       })}
     </div>

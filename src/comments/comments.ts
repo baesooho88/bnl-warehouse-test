@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Outbound } from '../domain/types'
 
 export interface Comment { id: number; bl: string; body: string; author: string | null; author_name: string; created_at: string }
 export type CommentMap = Map<string, Comment[]>
@@ -14,7 +15,19 @@ export async function fetchComments(client: SupabaseClient, bls: string[]): Prom
   return map
 }
 
-/** 여러 B/L의 코멘트를 새 것부터 한 줄로 */
+/** 코멘트 창을 연 카드. 새 코멘트는 keys의 맨 앞에 붙고, 보이는 것은 keys 전부의 것 */
+export interface Talk { keys: string[]; title: string }
+
+/**
+ * 출고 카드의 코멘트 자리: 그 날짜의 출고번호가 먼저, 그다음 B/L(입고·RI에서 쓴 것도 보이게).
+ * 같은 B/L이 여러 날 나눠 나가므로 새 코멘트는 날짜와 번호에 붙인다. 배차가 바뀌면 그 번호가 실린 차를 따라간다.
+ */
+export const outKeys = (items: Outbound[]) => [
+  ...items.flatMap((x) => (x.seq === null ? [] : [`OUT|${x.baseDate}|${x.seq}`])),
+  ...items.flatMap((x) => (x.bl ? [x.bl] : [])),
+]
+
+/** 여러 자리의 코멘트를 새 것부터 한 줄로 */
 export const commentsOf = (map: CommentMap, bls: (string | null)[]) =>
   [...new Set(bls)].flatMap((bl) => (bl && map.get(bl)) || []).sort((a, b) => b.id - a.id)
 
