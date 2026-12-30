@@ -259,7 +259,7 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 
 /* 출고: 도착지별 묶음 */
 .og-arrow { color: var(--muted); font-size: 12px; width: 12px; }
-.og-row { width: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; padding: 8px 12px 8px 32px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); text-align: left; }
+.og-row { width: 100%; display: grid; align-content: start; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; padding: 8px 12px 8px 32px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); text-align: left; }
 .og-line1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .og-line1 b { white-space: nowrap; }
 .og-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -343,11 +343,11 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .og-note { display: block; color: var(--text); }
 
 /* 직원 코멘트: 엑셀 비고(색 바탕)와 달리 말풍선 아이콘에 테두리만 */
-.cmt-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin-top: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--text); font-size: 16px; text-align: left; }
-.cmt-line .cut { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmt-line { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 40px; margin-top: 6px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--text); font-size: 16px; text-align: left; }
+.cmt-line .icon { flex-shrink: 0; width: 17px; height: 17px; margin-top: 3px; color: var(--in); }
+.cmt-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cmt-one { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; line-height: 1.4; }
 .split > .cmt-line, .in-group > .cmt-line { width: calc(100% - 28px); margin: 0 14px 12px; }
-.cmt-n { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; color: var(--in); font-weight: 600; white-space: nowrap; }
-.cmt-n .icon { width: 17px; height: 17px; }
 .cmt { margin-bottom: 14px; }
 .cmt form { display: flex; align-items: stretch; gap: 8px; }
 .cmt textarea { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 16px; resize: none; field-sizing: content; min-height: 64px; max-height: 200px; }
@@ -617,8 +617,9 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .in-sum { margin: 0 0 8px; font-size: 16px; color: var(--muted); }
 
 /* 차량 카드 */
-.truck { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; margin-bottom: 8px; text-align: left; border-radius: var(--r); background: var(--surface); color: var(--text); }
+.truck { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 0 12px; width: 100%; padding: 12px; margin-bottom: 8px; text-align: left; border-radius: var(--r); background: var(--surface); color: var(--text); }
 /* 차량 그림: 차종마다 색과 모양이 다르다. 차종이 여럿이면 칸을 나눠 다 보여 준다 */
+.truck > .cmt-line { margin-top: 10px; }
 .truck-tiles { align-self: stretch; width: 88px; flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; }
 .truck-tile { flex: 1; min-height: 0; padding: 0 3px; display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: 10px; }
 .truck-tile b { font-size: 14.5px; line-height: 1; white-space: nowrap; }
@@ -659,6 +660,7 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .detail .truck-stop h2 { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-size: 16px; color: var(--text); }
 .truck-stop h2 b { white-space: nowrap; }
 .truck-stop button { padding: 7px 0; }
+.truck-stop button > span:first-child { flex: 1; min-width: 0; }
 .truck-stop button + button { border-top: 1px solid var(--line); }
 
 /* ═══ 움직임 ═══ 부품은 components/motion.tsx. 짧게, 맨 아래에서 '동작 줄이기'면 모두 끈다 */

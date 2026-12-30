@@ -7,17 +7,19 @@ import { supabase } from '../storage/cloud/supabase'
 import { Icon } from './icons'
 import { useSheetBack } from './useSheetBack'
 
-/** 카드에 보이는 코멘트 개수. 없으면 아무것도 */
-export const CommentCount = ({ n }: { n: number }) => (n > 0 ? <span className="cmt-n" aria-label={`코멘트 ${n}개`}><Icon name="코멘트" />{n}</span> : null)
+const SHOWN = 3
 
-/** 카드 아래 한 줄: 가장 최근 코멘트와 개수. 카드 전체가 버튼이면 onClick 없이 */
+/** 카드에서 바로 읽는 "이름 : 코멘트". 새 것부터 세 개까지, 나머지는 개수만. 카드 전체가 버튼이면 onClick 없이 */
 export function CommentLine({ list, onClick }: { list: Comment[]; onClick?: () => void }) {
   if (!list.length) return null
-  const Tag = onClick ? 'button' : 'div'
+  const Tag = onClick ? 'button' : 'span'
   return (
     <Tag className="cmt-line" onClick={onClick}>
-      <span className="cut"><b>{list[0].author_name}</b> {list[0].body}</span>
-      <CommentCount n={list.length} />
+      <Icon name="코멘트" />
+      <span className="cmt-list">
+        {list.slice(0, SHOWN).map((c) => <span key={c.id} className="cmt-one"><b>{c.author_name}</b> : {c.body}</span>)}
+        {list.length > SHOWN && <span className="muted">외 {list.length - SHOWN}개</span>}
+      </span>
     </Tag>
   )
 }

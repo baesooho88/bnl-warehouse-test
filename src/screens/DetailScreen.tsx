@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { commentsOf } from '../comments/comments'
 import { useComments } from '../comments/useComments'
-import { CommentBox, CommentCount } from '../components/Comments'
+import { CommentBox, CommentLine } from '../components/Comments'
 import { kg, num, tons } from '../components/format'
 import type { Inbound, Outbound } from '../domain/types'
 import { formatMD, todayIso } from '../lib/dates'
@@ -192,7 +192,7 @@ function TruckBody({ g, onOpen }: { g: DispatchGroup; onOpen: (x: Outbound) => v
         return (
           <section key={dest} className="truck-stop">
             <h2><span>{dest}</span><b>{timesOf(list)}</b></h2>
-            {list.map((x) => <button key={x.id} onClick={() => onOpen(x)}><span>{name(x)}<span className="truck-item">{x.item ?? '(품명 없음)'}</span></span><span className="muted"><CommentCount n={commentsOf(comments, [x.bl]).length} /> {kg(x.weightKg)} ›</span></button>)}
+            {list.map((x) => <button key={x.id} onClick={() => onOpen(x)}><span>{name(x)}<span className="truck-item">{x.item ?? '(품명 없음)'}</span><CommentLine list={commentsOf(comments, [x.bl])} /></span><span className="muted">{kg(x.weightKg)} ›</span></button>)}
           </section>
         )
       })}

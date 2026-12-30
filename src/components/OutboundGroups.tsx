@@ -4,7 +4,7 @@ import { formatDay } from '../lib/dates'
 import { groupByDispatch, seqLabel, sortBySeq, vehicleChips, type DispatchGroup } from '../lib/outboundGroups'
 import { TODOS, todosOf, type Todo } from '../lib/todo'
 import { inspectLabel, type ProgressMap } from '../inspection/progress'
-import { CommentCount } from './Comments'
+import { CommentLine } from './Comments'
 import { kg, tons } from './format'
 import { Icon } from './icons'
 import { Odometer } from './motion'
@@ -49,16 +49,14 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress, com
       const n = new Map<string, number>()
       for (const x of list) { const l = inspectLabel(x, progress); if (l) n.set(l, (n.get(l) ?? 0) + 1) }
       const same = list.filter((x) => todos(x).includes('당일착')).length
-      const talk = commentsOf(comments, list.map((x) => x.bl)).length
-      return (n.size > 0 || same > 0 || talk > 0) && (
+      return (n.size > 0 || same > 0) && (
         <span className="truck-badges">
           {[...n].map(([l, c]) => <span key={l} className="badge inspect">{l} {c}</span>)}
           {same > 0 && <span className="badge urgent">당일착 {same}</span>}
-          <CommentCount n={talk} />
         </span>
       )
     }
-    // 카드 크기를 모두 같게: 줄마다 한 줄씩만(전부는 누르면 상세에). 비고·표시 줄은 그날 하나라도 있으면 모든 카드에 자리를 둔다
+    // 카드 크기를 모두 같게: 줄마다 한 줄씩만(전부는 누르면 상세에). 코멘트가 있는 카드만 그만큼 길어진다. 비고·표시 줄은 그날 하나라도 있으면 모든 카드에 자리를 둔다
     const all = groupByDispatch(items)
     const extra = all.some((s) => s.groups.some((g) => g.note || badges(g.items)))
     const line = (names: string[], unit: string) => <><span className="cut">{names[0]}</span>{names.length > 1 && <span>외 {names.length - 1}{unit}</span>}</>
@@ -79,6 +77,7 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress, com
             <span className="truck-line truck-dest">{line(destsOf(g.items), '곳')}<span>· {g.items.length}건 · {tons(g.weightKg)}</span></span>
             {extra && <span className="truck-line truck-extra">{badges(g.items)}{g.note && <span className="cut">{g.note}</span>}</span>}
           </span>
+          <CommentLine list={commentsOf(comments, g.items.map((x) => x.bl))} />
         </button>
       )
     }
@@ -118,7 +117,7 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, progress, com
               {x.gateTime && <b className="og-time">{x.gateTime}</b>}
               <span className="og-item">{x.destination ?? '도착지 없음'}</span>
             </span>
-            <span className="og-line2">{x.bl ?? '-'} · {x.qtyText ?? '-'} · {kg(x.weightKg)} <CommentCount n={commentsOf(comments, [x.bl]).length} /></span>
+            <span className="og-line2">{x.bl ?? '-'} · {x.qtyText ?? '-'} · {kg(x.weightKg)}<CommentLine list={commentsOf(comments, [x.bl])} /></span>
             <span className="og-chev" aria-hidden>›</span>
           </button>
         )
