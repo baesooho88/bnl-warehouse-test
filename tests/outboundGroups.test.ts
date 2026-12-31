@@ -14,7 +14,7 @@ test('배차표 전: 출고번호 순, 번호 없는 건은 뒤에 원래 순서
   expect(sortBySeq(xs).map((x) => x.item)).toEqual(['A', 'B', 'C', 'X', 'Y'])
 })
 
-import { groupByDispatch } from '../src/lib/outboundGroups'
+import { groupByDispatch, truckBls } from '../src/lib/outboundGroups'
 const dp = (line: number, arrive: string | null, vehicles: string, invar = false, note: string | null = null) => ({ line, arrive, vehicles, note, invar })
 
 test('배차 묶음: 도착일 구역(당착 먼저, INVAR는 같은 날 뒤) 안에 차량 줄 순서대로', () => {
@@ -49,4 +49,14 @@ test('vehicleChips: 차종별 그림과 색', () => {
   expect(tones('4대')).toEqual(['t0'])
   expect(tones('-×1')).toEqual(['t0'])
   expect(vehicleChips('')).toEqual([])
+})
+
+test('차량 카드 B/L: 하나면 전체, 여럿이면 끝 4자리, 급한 것 먼저, 6개부터 4개만', () => {
+  const items = (n: number, hot = -1) => Array.from({ length: n }, (_, i) => o({ bl: `TESTBL100${i}`, sameDay: i === hot }))
+  const show = (xs: Outbound[]) => { const r = truckBls(xs, (x) => x.sameDay); return [r.shown.map((b) => b.text + (b.hot ? '!' : '')).join(' '), r.more] }
+  expect(show(items(1))).toEqual(['TESTBL1000', 0])
+  expect(show([...items(1), ...items(1), o({})])).toEqual(['TESTBL1000', 0]) // 같은 B/L이 여러 줄, B/L 없는 줄
+  expect(show(items(5))).toEqual(['1000 1001 1002 1003 1004', 0])
+  expect(show(items(6, 5))).toEqual(['1005! 1000 1001 1002', 2])
+  expect(show([o({})])).toEqual(['', 0])
 })

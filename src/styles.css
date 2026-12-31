@@ -659,6 +659,8 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .truck-line > .cut { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .truck-dest { color: var(--muted); }
 .truck-extra { height: 28px; }
+.truck-bls { flex: 0 0 100%; min-width: 0; }
+.truck-bls .hot { color: var(--urgent); font-weight: 700; }
 .truck-line > .truck-badges { display: flex; gap: 6px; max-width: 100%; overflow: hidden; }
 .truck-badges > .badge { flex-shrink: 0; }
 .truck-item { display: block; font-size: 15px; color: var(--muted); word-break: break-word; }

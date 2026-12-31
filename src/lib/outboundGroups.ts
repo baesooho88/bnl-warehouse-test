@@ -48,6 +48,14 @@ export function seqLabel(seqs: number[]): string {
   return out.join(', ')
 }
 
+/** 차량 카드의 B/L 줄: 하나면 번호 전체, 여럿이면 끝 4자리. 급한 것 먼저, 6개부터는 4개만 두고 나머지는 수로 */
+export function truckBls(items: Outbound[], urgent: (x: Outbound) => boolean) {
+  const hot = new Set(items.filter(urgent).map((x) => x.bl))
+  const bls = [...new Set(items.flatMap((x) => (x.bl ? [x.bl] : [])))].sort((a, b) => Number(hot.has(b)) - Number(hot.has(a)))
+  const shown = bls.length > 5 ? bls.slice(0, 4) : bls
+  return { shown: shown.map((bl) => ({ bl, text: bls.length > 1 ? bl.slice(-4) : bl, hot: hot.has(bl) })), more: bls.length - shown.length }
+}
+
 /** '11T×1 · 25T×1' → 2대, '4대' → 4대 */
 export const truckCount = (vehicles: string) =>
   vehicles.split(' · ').reduce((s, v) => s + Number(v.match(/×(\d+)$|^(\d+)대$/)?.slice(1).find(Boolean) ?? 1), 0)

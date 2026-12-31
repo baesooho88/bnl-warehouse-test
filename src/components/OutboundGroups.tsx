@@ -1,7 +1,8 @@
+import { Fragment } from 'react'
 import type { Outbound } from '../domain/types'
 import { commentsOf, outKeys, type CommentMap } from '../comments/comments'
 import { formatDay } from '../lib/dates'
-import { groupByDispatch, seqLabel, sortBySeq, vehicleChips, type DispatchGroup } from '../lib/outboundGroups'
+import { groupByDispatch, seqLabel, sortBySeq, truckBls, vehicleChips, type DispatchGroup } from '../lib/outboundGroups'
 import { TODOS, todosOf, type Todo } from '../lib/todo'
 import { inspectNote } from '../lib/urgent'
 import { CommentLines } from './Comments'
@@ -65,6 +66,7 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, comments }: {
     const line = (names: string[], unit: string) => <><span className="cut">{names[0]}</span>{names.length > 1 && <span>외 {names.length - 1}{unit}</span>}</>
     const card = (g: DispatchGroup) => {
       const chips = vehicleChips(g.vehicles)
+      const bls = truckBls(g.items, (x) => todos(x).includes('당일착'))
       return (
         <button key={g.key} className="truck" onClick={() => onOpenTruck(g)}>
           <span className="truck-tiles">
@@ -79,6 +81,11 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, comments }: {
             <span className="truck-line">{line(itemsOf(g.items), '종')}</span>
             <span className="truck-line truck-dest">{line(destsOf(g.items), '곳')}</span>
             {extra && <span className="truck-line truck-extra">{badges(g.items)}{g.note && <span className="cut">{g.note}</span>}</span>}
+          </span>
+          <span className="truck-line truck-bls">
+            <span className="muted">B/L</span>
+            <span className="cut">{bls.shown.map((b, i) => <Fragment key={b.bl}>{i > 0 && ' · '}<span className={b.hot ? 'bl hot' : 'bl'}>{b.text}</span></Fragment>)}{!bls.shown.length && '-'}</span>
+            {bls.more > 0 && <span>외 {bls.more}건</span>}
           </span>
           <span className="truck-nums">
             {[[g.items.length, '건'], [dec1(g.weightKg / 1000), 'T'], [dec1(g.cbm), 'CBM']].map(([n, unit]) => <span key={unit}><b>{n}</b> {unit}</span>)}
