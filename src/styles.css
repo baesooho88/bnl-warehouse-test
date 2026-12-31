@@ -392,6 +392,11 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .ri-norepack input { width: 22px; height: 22px; }
 .ri-save { width: 100%; min-height: 48px; margin-top: 4px; }
 .ri-actions .btn { min-height: 40px; padding: 0 16px; }
+.ri-actions .ri-remove { margin-right: auto; background: none; color: var(--urgent); }
+.ri-add { float: right; min-height: 44px; margin: 0 0 8px 12px; padding: 0 16px; }
+.ri-grid { clear: both; }
+.ri-pick { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-bottom: 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--text); text-align: left; overflow-wrap: anywhere; }
+.ri-pick[aria-pressed='true'] { border-color: var(--in); box-shadow: inset 0 0 0 1px var(--in); }
 .badge.ok { background: #e3f5e8; color: #1b6b35; }
 @media (prefers-color-scheme: dark) { .badge.ok { background: #173322; color: #7fd99a; } }
 .ri-card .note-box { white-space: pre-line; }

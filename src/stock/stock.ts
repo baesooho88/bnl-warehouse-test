@@ -51,3 +51,17 @@ export function searchStock(items: StockItem[], query: string): StockItem[] {
   if (!q) return []
   return items.filter((x) => [x.bl, x.item, x.po, x.project, x.location, x.box, x.inNo, x.customsNo, x.cargoNo].some((f) => squash(f).includes(q)))
 }
+
+export interface StockBl { bl: string; item: string | null; project: string | null; location: string | null; qty: number }
+
+/** B/L 끝자리가 맞는 재고를 B/L마다 하나로. qty는 서버의 add_ri와 같은 셈(합계를 올림, 없으면 1) */
+export function stockByEnd(items: StockItem[], end: string): StockBl[] {
+  const q = squash(end)
+  if (!q) return []
+  const join = (xs: (string | null)[]) => [...new Set(xs.filter(Boolean))].join(', ') || null
+  const hits = items.filter((x) => squash(x.bl).endsWith(q))
+  return [...new Set(hits.map((x) => x.bl))].map((bl) => {
+    const own = hits.filter((x) => x.bl === bl)
+    return { bl, item: join(own.map((x) => x.item)), project: join(own.map((x) => x.project)), location: join(own.map((x) => x.location)), qty: Math.max(1, Math.ceil(own.reduce((s, x) => s + (x.qty ?? 0), 0))) }
+  })
+}

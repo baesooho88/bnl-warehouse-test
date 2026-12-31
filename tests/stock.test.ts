@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import { expect, test } from 'vitest'
 import { parseStockWorkbook } from '../src/parsers/stock'
-import { searchStock } from '../src/stock/stock'
+import { searchStock, stockByEnd } from '../src/stock/stock'
 
 const H = ['No.', 'CHK', '화주', '입고번호', '입고일', 'B/L NO', '품명', 'BOX NO', 'BOX재고_수량', 'BOX재고중량', 'BOX재고용적', 'Location', '수입신고번호', '화물관리번호', 'PO No', 'Project No', '비고']
 // 실제 재고 파일과 같은 모양(가짜 값): 맨 아래 합계 줄(Σ)은 B/L이 없다
@@ -38,4 +38,16 @@ test('재고 검색: 공백·대소문자 무시, 여러 칸 중 하나라도', 
   expect(searchStock(r.items, 'p043').map((x) => x.bl)).toEqual(['TESTBL0001'])
   expect(searchStock(r.items, 'testbl')).toHaveLength(2)
   expect(searchStock(r.items, '  ')).toEqual([])
+})
+
+test('B/L 끝자리로 찾기: B/L마다 하나로 모으고 박스 수는 더한다', () => {
+  const r = parseStockWorkbook(book(), '2026.11.12.xlsx', now)
+  if (!r || 'error' in r) throw new Error('파싱 실패')
+  const [a, b] = r.items
+  const items = [a, { ...a, idx: 2, qty: 2, location: 'Z9' }, b, { ...b, idx: 3, bl: 'OTHER0002', qty: null }]
+  expect(stockByEnd(items, ' 0001 ')).toEqual([{ bl: 'TESTBL0001', item: 'TEST PUMP', project: 'P043', location: 'A1B2, Z9', qty: 3 }])
+  expect(stockByEnd(items, '0002').map((x) => [x.bl, x.qty])).toEqual([['TESTBL0002', 3], ['OTHER0002', 1]])
+  expect(stockByEnd(items, 'l0002').map((x) => x.bl)).toEqual(['TESTBL0002'])
+  expect(stockByEnd(items, 'TEST')).toEqual([])
+  expect(stockByEnd(items, '')).toEqual([])
 })

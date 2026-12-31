@@ -18,6 +18,7 @@ export interface RiItem {
   box: string | null
   riLocation: string | null // RI 준비 위치
   note: string | null
+  added?: boolean // 작업표가 아니라 직원이 재고에서 직접 넣은 것(서버가 붙인다)
 }
 
 const isHeader = (row: CellValue[]) => {
