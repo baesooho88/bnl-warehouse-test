@@ -1,16 +1,15 @@
 import type { Outbound } from '../domain/types'
 import { formatMD } from '../lib/dates'
-import { inspectLabel, type ProgressMap } from '../inspection/progress'
+import { needsInspection } from '../lib/urgent'
 import { kg } from './format'
 
-export function OutboundCard({ item, onOpen, progress }: { item: Outbound; onOpen: (x: Outbound) => void; progress?: ProgressMap }) {
-  const ri = inspectLabel(item, progress)
+export function OutboundCard({ item, onOpen }: { item: Outbound; onOpen: (x: Outbound) => void }) {
   return (
     <button className="card out" onClick={() => onOpen(item)}>
       <div className="top">
         <span className="badge out">출고</span>
         {item.sameDay && <span className="badge urgent">당일착</span>}
-        {ri && <span className="badge inspect">{ri}</span>}
+        {needsInspection(item) && <span className="badge inspect">검사필요</span>}
         <span>{item.destination ?? '도착지 없음'}{item.gateTime && ` · ${item.gateTime}`}</span>
       </div>
       <div className="item">{item.item ?? '(품명 없음)'}</div>

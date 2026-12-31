@@ -10,7 +10,6 @@ import { CNTR_CLASS, InboundCard, InboundGroupCard, SHORT } from '../components/
 import { containerStates, groupInbound } from '../lib/inboundGroups'
 import { CONTAINER_STATUSES, type ContainerStatus } from '../inbound/containerStatus'
 import { useContainerStatuses } from '../inbound/useContainerStatuses'
-import { useInspections } from '../inspection/useInspections'
 import { OutboundGroups, TodoTiles } from '../components/OutboundGroups'
 import type { Inbound, Outbound } from '../domain/types'
 import { repo } from '../repo'
@@ -109,10 +108,9 @@ export function ListScreen(props: {
   const inCounts = CONTAINER_STATUSES.map((st) => [st, [...states.values()].filter((x) => x === st).length] as const)
   const onlyIn = inPick?.date === date && inCounts.some(([st, n]) => st === inPick.st && n) ? inPick.st : null
   const outbound = data?.outbound ?? []
-  const { progress } = useInspections()
   // 상차 전에 확인할 일(검사·당일착). 고른 칸은 날짜를 넘기거나 그 일이 다 끝나면 풀린다
   const dispatched = outbound.some((x) => x.dispatch)
-  const counts = Object.fromEntries(TODOS.map((t) => [t, outbound.filter((x) => todosOf(x, progress, dispatched).includes(t)).length])) as Record<Todo, number>
+  const counts = Object.fromEntries(TODOS.map((t) => [t, outbound.filter((x) => todosOf(x, dispatched).includes(t)).length])) as Record<Todo, number>
   const [pick, setPick] = useState<{ date: string; todo: Todo } | null>(null)
   const only = pick?.date === date && counts[pick.todo] ? pick.todo : null
   const inCount = (p: Inbound['port']) => inbound.filter((x) => x.port === p).length
@@ -170,7 +168,7 @@ export function ListScreen(props: {
           {filter === '출고' && outbound.length > 0 && (
             <>
               <TodoTiles counts={counts} only={only} onPick={(todo) => setPick(todo && { date, todo })} />
-              <OutboundGroups key={props.date} items={outbound} only={only} onOpen={props.onOpenOut} onOpenTruck={props.onOpenTruck} progress={progress} comments={comments} />
+              <OutboundGroups key={props.date} items={outbound} only={only} onOpen={props.onOpenOut} onOpenTruck={props.onOpenTruck} comments={comments} />
             </>
           )}
         </>

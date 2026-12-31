@@ -3,14 +3,12 @@ import { outKeys } from '../comments/comments'
 import { CommentBox } from '../components/Comments'
 import { dec1, kg, num, tons } from '../components/format'
 import type { Inbound, Outbound } from '../domain/types'
-import { formatMD, todayIso } from '../lib/dates'
+import { formatMD } from '../lib/dates'
 import { splitPhones } from '../lib/phone'
 import { terminalLink } from '../lib/terminals'
 import { vehicleChips, type DispatchGroup } from '../lib/outboundGroups'
 import { destsOf, seqsOf, timesOf } from '../components/OutboundGroups'
 import { isUrgent, needsInspection } from '../lib/urgent'
-import { inspectLabel } from '../inspection/progress'
-import { useInspections } from '../inspection/useInspections'
 
 // bls: 같은 컨테이너에 실린 B/L들(혼재)
 export type Detail = { kind: 'in'; item: Inbound; bls?: string[] } | { kind: 'out'; item: Outbound } | { kind: 'truck'; group: DispatchGroup }
@@ -138,14 +136,11 @@ function InboundBody({ x, bls }: { x: Inbound; bls: string[] }) {
 }
 
 function OutboundBody({ x }: { x: Outbound }) {
-  const { progress } = useInspections()
-  const riDone = x.bl ? progress.get(x.bl)?.doneAt : undefined
-  const ri = inspectLabel(x, progress)
   return (
     <>
       <Hero no={x.seq ?? undefined} label={x.seq !== null ? '출고번호' : '출고'} title={x.item ?? '(품명 없음)'}
         tags={<>
-          {ri && <span className="badge inspect">{ri}</span>}
+          {needsInspection(x) && <span className="badge inspect">검사필요</span>}
           {x.sameDay && <span className="badge urgent">당일착</span>}
           {x.dispatch?.vehicles && vehicleChips(x.dispatch.vehicles).map((c, i) => <span key={i} className="tag">{c.label}</span>)}
           {x.dispatch?.invar && <span className="tag">INVAR</span>}
@@ -161,7 +156,7 @@ function OutboundBody({ x }: { x: Outbound }) {
         ['B/L', x.bl && <span className="mono">{x.bl}</span>], ['호선', x.hull], ['PO', x.po],
         ['요청수량', x.qtyText], ['중량(kg)', num(x.weightKg)], ['용적(CBM)', num(x.cbm)], ['BOX NO', x.boxNo],
         ['센터', x.center], ['BNL 입하일자', d(x.bnlInDate)],
-        ['MEMO', <WithPhones text={x.memo} />], ['입고 검수 일자', needsInspection(x) && riDone ? <span className="badge ok">RI 완료 {formatMD(todayIso(new Date(riDone)))}</span> : needsInspection(x) ? <span className="badge inspect">{ri}</span> : d(x.inspectedDate)], ['신청자', x.requester], ['Location', x.location],
+        ['MEMO', <WithPhones text={x.memo} />], ['입고 검수 일자', needsInspection(x) ? <span className="badge inspect">검사필요</span> : d(x.inspectedDate)], ['신청자', x.requester], ['Location', x.location],
       ]} />
     </>
   )
@@ -169,16 +164,15 @@ function OutboundBody({ x }: { x: Outbound }) {
 
 /** 차 한 대분: 상차 전에 확인할 것 먼저, 그다음 도착지마다 실을 건 */
 function TruckBody({ g, onOpen }: { g: DispatchGroup; onOpen: (x: Outbound) => void }) {
-  const { progress } = useInspections()
-  const ri = g.items.flatMap((x) => { const l = inspectLabel(x, progress); return l ? [{ x, l }] : [] })
+  const check = g.items.filter(needsInspection)
   const same = g.vehicles ? g.items.filter((x) => x.sameDay).length : 0 // 배차 전에 나간 건은 챙길 것이 없다
   const name = (x: Outbound) => <>{x.seq !== null && <b>{x.seq}번 </b>}<span className="mono">{x.bl ?? '-'}</span></>
   return (
     <>
-      {(ri.length > 0 || same > 0) && (
+      {(check.length > 0 || same > 0) && (
         <section className="truck-alert">
           <h2>상차 전에 확인할 것</h2>
-          {ri.map(({ x, l }) => <button key={x.id} onClick={() => onOpen(x)}><span>{name(x)}</span><b>{l}</b></button>)}
+          {check.map((x) => <button key={x.id} onClick={() => onOpen(x)}><span>{name(x)}</span><b>검사필요</b></button>)}
           {same > 0 && <p>오늘 도착해야 하는 건 {same}건 <b>당일착</b></p>}
         </section>
       )}

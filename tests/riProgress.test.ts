@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { inspectLabel, riTarget, setCount, stepLabel, stepOf, undoLast, withTarget } from '../src/inspection/progress'
+import { riTarget, setCount, stepLabel, stepOf, undoLast, withTarget } from '../src/inspection/progress'
 
 const start = withTarget(undefined, 8)
 
@@ -34,15 +34,4 @@ test('작업표의 대상이 늘면 다시 남은 일이 생기고, 줄면 완�
   const done = { total: 3, counts: [3, 3, 3] as [number, number, number], noRepack: false, doneAt: '2026-12-01T00:00:00Z' }
   expect(stepOf(withTarget(done, 5))).toBe(0)
   expect(stepOf(withTarget(done, 2))).toBeNull()
-})
-
-test("출고 표시: 시작 전이면 '검사필요', 시작했으면 지금 단계, 다 끝나면 없음", () => {
-  const x = { inspectedDate: null, raw: { 입고검수일자: '대기' }, bl: 'BL1' }
-  const m = (p: typeof start) => new Map([['BL1', p]])
-  const repack = { ...start, counts: [8, 8, 0] as [number, number, number] }
-  expect(inspectLabel(x)).toBe('검사필요')
-  expect(inspectLabel({ ...x, bl: 'BL2' }, m(repack))).toBe('검사필요')
-  expect(inspectLabel(x, m(repack))).toBe('재포장 대기')
-  expect(inspectLabel({ ...x, inspectedDate: '2026-12-01', raw: {} }, m(repack))).toBe('재포장 대기')
-  expect(inspectLabel(x, m({ ...start, counts: [8, 8, 8] }))).toBeNull()
 })

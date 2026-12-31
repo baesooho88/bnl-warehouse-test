@@ -1,4 +1,3 @@
-import { needsInspection } from '../lib/urgent'
 import type { RiItem } from '../parsers/ri'
 
 /** B/L 하나의 RI 진행. counts = 단계별로 끝낸 박스 수 [해체, 검사, 재포장], 뒤 단계는 앞 단계를 넘지 못한다 */
@@ -46,9 +45,3 @@ export function setCount(p: Progress, step: number, n: number): Progress {
 
 /** 완료된 건을 한 단계 되돌린다: 마지막으로 끝낸 단계가 다시 '대기' */
 export const undoLast = (p: Progress): Progress => (p.noRepack ? { ...p, noRepack: false, counts: [p.counts[0], p.counts[1], 0] } : setCount(p, 2, 0))
-
-/** 출고에 붙일 RI 표시. RI를 시작했으면 지금 단계(엑셀에 검수일이 들어와도 재포장 전이면 남는다), 아니면 엑셀 기준 '검사필요' */
-export function inspectLabel(x: Parameters<typeof needsInspection>[0] & { bl: string | null }, progress?: ProgressMap): string | null {
-  const p = x.bl ? progress?.get(x.bl) : undefined
-  return p ? stepLabel(p) : needsInspection(x) ? '검사필요' : null
-}
