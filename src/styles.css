@@ -501,6 +501,8 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .badge.inspect { background: var(--signal-soft); color: var(--signal-text); }
 .badge.in { background: var(--navy); color: #fff; }
 @media (prefers-color-scheme: dark) { .badge.in { background: var(--in-soft); color: var(--in); } .badge.inspect { background: var(--signal-soft); color: var(--signal-text); } }
+.badge.sheet-note { background: var(--in-soft); color: var(--in); }
+.og-line1 .sheet-note, .truck-badges > .sheet-note { max-width: 126px; overflow: hidden; text-overflow: ellipsis; }
 .badge.lcl { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px currentColor; }
 .badge.out { background: var(--out-soft); color: var(--out); }
 
@@ -652,7 +654,8 @@ body:has(.sheet-backdrop) { overflow: hidden; }
 .truck-line > .cut { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .truck-dest { color: var(--muted); }
 .truck-extra { height: 28px; }
-.truck-badges { display: flex; gap: 6px; }
+.truck-line > .truck-badges { display: flex; gap: 6px; max-width: 100%; overflow: hidden; }
+.truck-badges > .badge { flex-shrink: 0; }
 .truck-item { display: block; font-size: 15px; color: var(--muted); word-break: break-word; }
 
 /* 차량 상세 */

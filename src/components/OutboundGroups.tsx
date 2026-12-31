@@ -3,9 +3,11 @@ import { commentsOf, outKeys, type CommentMap } from '../comments/comments'
 import { formatDay } from '../lib/dates'
 import { groupByDispatch, seqLabel, sortBySeq, vehicleChips, type DispatchGroup } from '../lib/outboundGroups'
 import { TODOS, todosOf, type Todo } from '../lib/todo'
+import { inspectNote } from '../lib/urgent'
 import { CommentLines } from './Comments'
 import { dec1, kg } from './format'
 import { Icon } from './icons'
+import { InspectBadge } from './InspectBadge'
 import { Odometer } from './motion'
 import { TruckIcon } from './TruckIcon'
 
@@ -46,11 +48,14 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, comments }: {
 
   if (dispatched) {
     const badges = (list: Outbound[]) => {
-      const [check, same] = TODOS.map((t) => list.filter((x) => todos(x).includes(t)).length)
-      return (check > 0 || same > 0) && (
+      const n = new Map<string, number>()
+      for (const x of list) { const t = inspectNote(x); if (t) n.set(t, (n.get(t) ?? 0) + 1) }
+      const same = list.filter((x) => todos(x).includes('당일착')).length
+      return (n.size > 0 || same > 0) && (
         <span className="truck-badges">
-          {check > 0 && <span className="badge inspect">검사필요 {check}</span>}
           {same > 0 && <span className="badge urgent">당일착 {same}</span>}
+          {/* 자리가 모자라면 뒤가 잘리므로 '대기'부터 */}
+          {[...n].sort(([a], [b]) => Number(b.includes('대기')) - Number(a.includes('대기'))).map(([t, c]) => <InspectBadge key={t} text={t} count={c} />)}
         </span>
       )
     }
@@ -113,7 +118,7 @@ export function OutboundGroups({ items, only, onOpen, onOpenTruck, comments }: {
             <span className="og-line1">
               <b className="og-no">{x.seq ?? '-'}</b>
               {x.sameDay && <span className="badge urgent">당일착</span>}
-              {todos(x).includes('검사필요') && <span className="badge inspect">검사필요</span>}
+              <InspectBadge text={inspectNote(x)} />
               {x.gateTime && <b className="og-time">{x.gateTime}</b>}
               <span className="og-item">{x.destination ?? '도착지 없음'}</span>
             </span>
